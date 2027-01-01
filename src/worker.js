@@ -1,3 +1,4 @@
+import { destinationTool, destination } from "./destination.js";
 import { stats, lookup, nearest, cells, valid, categories } from "./stats.js";
 import backup from "../data/reports.json" with { type: "json" };
 const source =
@@ -130,11 +131,17 @@ export async function handle(request, assets = {}) {
         },
       });
     if (method === "ping") return send({ result: {} });
-    if (method === "tools/list") return send({ result: { tools: [tool] } });
+    if (method === "tools/list")
+      return send({ result: { tools: [tool, destinationTool] } });
     if (method !== "tools/call") return error(-32601, "Method not found");
-    if (params?.name !== tool.name) return error(-32602, "Unknown tool");
+    if (params?.name !== tool.name && params?.name !== destinationTool.name)
+      return error(-32602, "Unknown tool");
     try {
-      const row = report(params.arguments || {}, await reports());
+      const d = await reports();
+      const row =
+        params.name === destinationTool.name
+          ? destination(params.arguments || {}, d, report)
+          : report(params.arguments || {}, d);
       return send({
         result: {
           content: [{ type: "text", text: JSON.stringify(row) }],
@@ -145,6 +152,19 @@ export async function handle(request, assets = {}) {
       return send({
         result: { isError: true, content: [{ type: "text", text: e.message }] },
       });
+    }
+  }
+  if (path === "/api/destination" && request.method === "POST") {
+    try {
+      const data = await request.json();
+      return Response.json(destination(data, await reports(), report), {
+        headers,
+      });
+    } catch {
+      return Response.json(
+        { error: "Expected place and optional activity" },
+        { status: 400, headers },
+      );
     }
   }
   if (path === "/api/reports")

@@ -126,6 +126,12 @@ test("English map, language, category, theme, zoom, search and location states",
   );
   click("plus");
   click("minus");
+  click("agent");
+  assert.match($("#instructions").value, /Wait for consent/);
+  $("#cadence").value = "daily";
+  $("#cadence").onchange();
+  assert.match($("#instructions").value, /08:00/);
+  click("close");
   click("theme");
   assert.equal(d.documentElement.dataset.theme, "dark");
   click("lang");
@@ -151,4 +157,30 @@ test("English map, language, category, theme, zoom, search and location states",
   click("alerts");
   click("stop");
   assert.ok(cleared);
+});
+test("agent resolves known places, rejects event details and clarifies unknowns", async () => {
+  const { destination } = await import("../src/destination.js");
+  const matched = destination(
+    { place: "Karlin, Praha", activity: "parking" },
+    data,
+    report,
+  );
+  assert.equal(matched.matchedPlace, "Karlín");
+  assert.equal(matched.category, "from_vehicle");
+  assert.equal(
+    destination({ place: "Unknown stop" }, data, report).status,
+    "clarify",
+  );
+  assert.throws(() =>
+    destination({ place: "Karlín", title: "Private" }, data, report),
+  );
+  const { instructions } = await import("../src/connect.js");
+  assert.match(
+    instructions(false, "ask", "daily", "https://example.test"),
+    /Wait for consent/,
+  );
+  assert.match(
+    instructions(true, "auto", "quarter", "https://example.test"),
+    /15 minut/,
+  );
 });

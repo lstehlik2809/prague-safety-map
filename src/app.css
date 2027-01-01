@@ -881,3 +881,61 @@ main {
 #map {
   touch-action: none;
 }
+.endpoint {
+  display: flex;
+  align-items: center;
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 8px 10px;
+  justify-content: space-between;
+}
+.endpoint code {
+  min-width: 0;
+}
+dialog label {
+  font-weight: 620;
+  display: block;
+  margin: 12px 0;
+}
+dialog select,
+dialog textarea {
+  display: block;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  width: 100%;
+  padding: 10px;
+  font: inherit;
+  font-weight: 450;
+  margin-top: 6px;
+}
+dialog textarea {
+  font-size: 13px;
+  resize: vertical;
+}
+#copy-status {
+  text-align: center;
+  color: var(--accent);
+  margin-top: 5px;
+}
+@media (max-width: 420px) {
+  nav button {
+    width: 32px;
+  }
+  .brand {
+    font-size: 15px;
+  }
+  header {
+    padding-left: 8px;
+    padding-right: 6px;
+  }
+}
+@media (max-width: 355px) {
+  .brand img {
+    display: none;
+  }
+  nav button {
+    width: 29px;
+  }
+}

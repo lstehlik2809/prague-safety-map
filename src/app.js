@@ -1,3 +1,4 @@
+import { instructions } from "./connect.js";
 import { base, native, track, untrack, notify, once } from "./mobile.js";
 import L from "leaflet";
 import {
@@ -275,6 +276,7 @@ function nav() {
       tracking ? tr("Watching", "Sleduji") : tr("Area alerts", "Upozornění"),
       tracking ? "on" : "",
     ) +
+    textButton("agent", Radio, tr("Connect an agent", "Připojit agenta")) +
     textButton("about", Info, tr("About the data", "O datech")) +
     "<i></i>" +
     btn(
@@ -624,7 +626,7 @@ document.addEventListener("click", (e) => {
   if (!button) return;
   const [a, k] = button.dataset.action.split(":"),
     i = Number(k);
-  if (a !== "bar") modal.close();
+  if (!["bar", "copy", "prompt"].includes(a)) modal.close();
   switch (a) {
     case "theme":
       dark = !dark;
@@ -646,29 +648,11 @@ document.addEventListener("click", (e) => {
       about();
       break;
     case "agent":
-      show(
-        tr("Assistant access", "Přístup pro asistenty"),
-        "<p>" +
-          tr(
-            "Add this remote MCP server to a compatible agent. The agent can check a destination with area_report. Share coordinates only with permission. The server receives the requested point. Your agent needs its own location access and trigger for proactive alerts.",
-            "Přidejte tento vzdálený MCP server ke kompatibilnímu agentovi. Pomocí area_report ověří cíl cesty. Souřadnice sdílejte pouze se souhlasem. Server obdrží dotazovaný bod. Pro proaktivní zprávy potřebuje agent vlastní přístup k poloze a spouštěč.",
-          ) +
-          "</p><code>" +
-          base +
-          "/api/mcp</code>" +
-          textButton(
-            "copy",
-            Copy,
-            tr("Copy URL", "Zkopírovat URL"),
-            "primary wide",
-          ),
-      );
+      connect();
       break;
     case "copy":
-      navigator.clipboard
-        .writeText(base + "/api/mcp")
-        .then(() => toast(tr("URL copied", "URL zkopírována")))
-        .catch(() => toast(base + "/api/mcp"));
+    case "prompt":
+      copyText(a === "copy" ? base + "/api/mcp" : $("#instructions").value);
       break;
     case "alerts":
       alerts();
@@ -764,3 +748,50 @@ fetch(base + "/api/reports")
   .catch(() => {});
 if (!native && "serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+function copyText(value) {
+  const status = $("#copy-status");
+  navigator.clipboard
+    ?.writeText(value)
+    .then(() => (status.textContent = tr("Copied", "Zkopírováno")))
+    .catch(() => {
+      status.textContent = tr(
+        "Select the text to copy it.",
+        "Označte text a zkopírujte ho.",
+      );
+    });
+}
+function connect() {
+  const select = (key, values) =>
+    '<select id="' +
+    key +
+    '">' +
+    Object.entries(values)
+      .map(([v, label]) => '<option value="' + v + '">' + label + "</option>")
+      .join("") +
+    "</select>";
+  show(
+    tr("Connect an agent", "Připojit agenta"),
+    `
+ <p>${tr("Add this public MCP server to your agent using Streamable HTTP. No key required.", "Do agenta přidejte tento veřejný MCP server přes Streamable HTTP. Klíč není potřeba.")}</p>
+ <div class="endpoint"><code>${base}/api/mcp</code>${btn("copy", icon(Copy), tr("Copy URL", "Zkopírovat URL"))}</div>
+ <p><a href="${base}/prague-safety-plugin.zip" download>${tr("Download agent plugin (.zip)", "Stáhnout plugin pro agenta (.zip)")}</a> · <a href="https://github.com/lstehlik2809/prague-safety-map/tree/main/agent-plugin" target="_blank" rel="noopener">${tr("Setup guide", "Návod")}</a></p>
+ <label>${tr("When to check", "Kdy kontrolovat")}${select("cadence", { plan: tr("When we plan a trip", "Při plánování cesty"), changes: tr("On calendar changes", "Při změnách v kalendáři"), quarter: tr("Every 15 minutes", "Každých 15 minut"), daily: tr("Daily at 08:00 in Prague", "Denně v 8:00 pražského času") })}</label>
+ <label>${tr("Before sharing a place", "Před sdílením místa")}${select("consent", { ask: tr("Ask me first", "Nejdřív se zeptat"), auto: tr("Check approved destinations automatically", "Schválené cíle ověřovat automaticky") })}</label>
+ <p>${tr("Paste these instructions into your agent. Calendar triggers require calendar permission and scheduling support in that agent. No schedule is activated here.", "Pokyny vložte do svého agenta. Pro kontrolu kalendáře musí mít agent přístup ke kalendáři a podporovat spouštění úloh. Tady se plán nespustí.")}</p>
+ <textarea readonly id="instructions" rows="4" aria-label="${tr("Agent instructions", "Pokyny pro agenta")}"></textarea>
+ ${textButton("prompt", Copy, tr("Copy instructions", "Zkopírovat pokyny"), "primary wide")}<div role="status" id="copy-status"></div>`,
+  );
+  function update() {
+    $("#instructions").value = instructions(
+      cs,
+      $("#consent").value,
+      $("#cadence").value,
+      base + "/api/mcp",
+    );
+    $("#copy-status").textContent = "";
+  }
+  $("#consent").onchange = $("#cadence").onchange = update;
+  update();
+}
+if (location.hash === "#agent") connect();

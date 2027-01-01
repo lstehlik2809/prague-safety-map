@@ -1,0 +1,1 @@
+{"name":"prague-safety-map","version":"1.0.0","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"calendar":"node calendar.mjs"},"dependencies":{"node-ical":"^0.28.0"}}

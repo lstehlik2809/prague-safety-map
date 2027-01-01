@@ -2,7 +2,30 @@ import { build } from "esbuild";
 import { mkdir, readFile, writeFile, copyFile } from "node:fs/promises";
 import sharp from "sharp";
 import { createHash } from "node:crypto";
+import { zipSync } from "fflate";
 const files = {};
+const kit = {};
+for (const file of [
+  "README.md",
+  "package.json",
+  "package-lock.json",
+  "calendar.mjs",
+  "stdio.mjs",
+  ".codex-plugin/plugin.json",
+  ".claude-plugin/plugin.json",
+  ".mcp.json",
+  "skills/prague-safety/SKILL.md",
+]) {
+  kit["prague-safety/" + file] = await readFile("agent-plugin/" + file);
+}
+files["/prague-safety-plugin.zip"] = [
+  "application/zip",
+  Buffer.from(
+    zipSync(kit, { mtime: new Date("2025-01-01T00:00:00Z") }),
+  ).toString("base64"),
+  true,
+];
+
 await mkdir("dist/client", { recursive: true });
 await mkdir("dist/server", { recursive: true });
 await mkdir("dist/.openai", { recursive: true });

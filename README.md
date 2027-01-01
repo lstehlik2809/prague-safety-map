@@ -40,3 +40,9 @@ Example JSON-RPC call for a planned parking location
 ```
 
 The agent must have permission to share a location. The MCP server cannot read a phone or initiate contact. Configure a trigger in the agent, for instance on planning a trip. If alert is true, cite the period, category, count and city mean and suggest a practical precaution. Avoid claims about personal odds.
+
+## Agent plugin and calendar scheduling
+
+[Configure an agent](https://prague-safety-map.louies2809.chatgpt.site/#agent) or [download the plugin](https://prague-safety-map.louies2809.chatgpt.site/prague-safety-plugin.zip). The [agent guide](agent-plugin/README.md) includes MCP over HTTP, a stdio bridge, Codex and Claude plugin manifests, user instructions and an optional local iCalendar reader. The default is to ask before sending a destination. Use check_destination with a place name and activity when coordinates are unavailable.
+
+    {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"check_destination","arguments":{"place":"Karlín, Praha","activity":"parking"}}}
