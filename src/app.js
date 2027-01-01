@@ -688,10 +688,10 @@ function installGuide() {
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const title = tr("Install on your phone", "Instalace do telefonu");
   const apk =
-    "https://github.com/lstehlik2809/prague-safety-map/releases/download/v1.1.0-preview.1/Prague-Safety-Map-1.1-preview.apk";
+    "https://github.com/lstehlik2809/prague-safety-map/releases/download/v1.2.0-preview.1/Prague-Safety-Map-1.2-preview.apk";
   const android = `<section class="install-guide" aria-labelledby="android-title">
     <h3 id="android-title">Android</h3>
-    <p>${tr("Version 1.1 · Test release outside Google Play", "Verze 1.1 · Testovací verze mimo Google Play")}</p>
+    <p>${tr("Version 1.2 · Test release outside Google Play", "Verze 1.2 · Testovací verze mimo Google Play")}</p>
     <a class="primary apk" href="${apk}" rel="noreferrer">${icon(Download, 18)}${tr("Download APK", "Stáhnout APK")} · 3 MB</a>
     <ol>
       <li>${tr("Open the downloaded APK on your phone.", "V telefonu otevřete stažený soubor APK.")}</li>
