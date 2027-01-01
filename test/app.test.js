@@ -3,11 +3,40 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { readFileSync } from "node:fs";
 import { handle, report } from "../src/worker.js";
-import { lookup, stats, valid, places, cells } from "../src/stats.js";
+import {
+  keys,
+  grouped,
+  lookup,
+  stats,
+  valid,
+  places,
+  cells,
+} from "../src/stats.js";
 import data from "../data/reports.json" with { type: "json" };
+import archive from "../data/archive-2023.json" with { type: "json" };
 const read = (file) => readFileSync("dist/client/" + file, "utf8");
 test("data contract and edge checks", () => {
   assert.ok(valid(data));
+  assert.ok(valid(archive));
+  assert.ok(!valid({ ...data, months: Array(12).fill("202601") }));
+  if (data.source === "police-archive-2026") {
+    assert.equal(
+      Object.values(data.counts)
+        .flat(2)
+        .reduce((a, b) => a + b, 0),
+      21401,
+    );
+    assert.equal(data.months[11], "202609");
+    const point = { latitude: 50.0753, longitude: 14.4385 };
+    assert.deepEqual(
+      Object.values(report(point, data).allCategories),
+      [163, 71, 50, 41],
+    );
+    const bike = report({ ...point, category: "bicycle" }, data);
+    assert.equal(bike.status, "unavailable");
+    assert.equal(bike.alert, false);
+    assert.equal(bike.total, undefined);
+  }
   assert.ok(!valid({ ...data, months: data.months.slice(1) }));
   assert.equal(lookup(49.8, 14.4), undefined);
   assert.equal(lookup(NaN, 14.5), undefined);
@@ -17,7 +46,7 @@ test("data contract and edge checks", () => {
 });
 test("point, period and category have the same meaning for agents and map", async () => {
   const location = { latitude: 50.0753, longitude: 14.4385 };
-  const m = report({ ...location, category: "from_vehicle", months: 3 }, data);
+  const m = report({ ...location, category: keys(data)[0], months: 3 }, data);
   const id = lookup(location.latitude, location.longitude);
   assert.equal(
     m.total,
@@ -138,7 +167,19 @@ test("English map, language, category, theme, zoom, search and location states",
   click("set:1");
   assert.equal(d.documentElement.lang, "cs");
   click("cat:0");
+  assert.match(
+    $(".summary h2").textContent,
+    grouped(data) ? /Krádeže/ : /vozidel/,
+  );
+  click("period");
+  click("archive");
+  assert.match($(".coverage").textContent, /Archiv 2023/);
+  click("cat:0");
   assert.match($(".summary h2").textContent, /vozidel/);
+  click("alerts");
+  assert.ok(!$('[data-action="start"]'));
+  click("latest");
+  assert.ok(!$(".coverage").textContent.includes("2023"));
   click("period");
   click("months:3");
   assert.equal(d.querySelectorAll(".col").length, 3);
@@ -166,7 +207,11 @@ test("agent resolves known places, rejects event details and clarifies unknowns"
     report,
   );
   assert.equal(matched.matchedPlace, "Karlín");
-  assert.equal(matched.category, "from_vehicle");
+  if (grouped(data)) {
+    assert.equal(matched.status, "unavailable");
+    assert.equal(matched.requestedCategory, "from_vehicle");
+    assert.equal(matched.alert, false);
+  } else assert.equal(matched.category, "from_vehicle");
   assert.equal(
     destination({ place: "Unknown stop" }, data, report).status,
     "clarify",

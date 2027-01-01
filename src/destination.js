@@ -81,6 +81,15 @@ export function destination(args, d, report) {
     { latitude, longitude, category: categories[activity] },
     d,
   );
+  if (result.status === "unavailable") {
+    return {
+      ...result,
+      activity,
+      matchedPlace: name,
+      approximate: true,
+      contextOnly: report({ latitude, longitude, category: "all" }, d),
+    };
+  }
   return {
     status: "matched",
     matchedPlace: name,

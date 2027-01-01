@@ -8,6 +8,19 @@ export const categories = [
   "assault",
   "robbery",
 ];
+export const groups = ["theft", "burglary", "fraud", "violence"];
+export const grouped = (d) => d.types.join() === "35,18,54,1";
+export const keys = (d) => (grouped(d) ? groups : categories);
+export function late(d, now = new Date()) {
+  const end = d.months.at(-1);
+  return (
+    (now.getUTCFullYear() - Number(end.slice(0, 4))) * 12 +
+      now.getUTCMonth() +
+      1 -
+      Number(end.slice(4)) >
+    2
+  );
+}
 export const sum = (values) => values.reduce((a, b) => a + b, 0);
 const ids = Object.keys(cells);
 const reference = ids.filter((id) => cells[id][3] >= 0.95);
@@ -65,7 +78,7 @@ export function nearest(lat, lon) {
 }
 export function stats(data, period = 12, filter = -1) {
   const values = {},
-    blank = categories.map(() => Array(12).fill(0));
+    blank = keys(data).map(() => Array(12).fill(0));
   for (const id of ids) {
     const rows = data.counts[id] || blank,
       counts = rows.map((row) => sum(row.slice(-period)));
@@ -92,7 +105,11 @@ export function stats(data, period = 12, filter = -1) {
 }
 export function valid(d) {
   return (
-    d?.types?.join() === "41,43,42,37,8,3" &&
+    Array.isArray(d?.types) &&
+    (grouped(d) || d.types.join() === "41,43,42,37,8,3") &&
+    d.counts &&
+    typeof d.counts === "object" &&
+    Array.isArray(d.months) &&
     d.months?.length === 12 &&
     d.months.every(
       (m, i, a) =>
@@ -103,9 +120,11 @@ export function valid(d) {
     Object.entries(d.counts).every(
       ([k, r]) =>
         cells[k] &&
-        r.length === 6 &&
+        Array.isArray(r) &&
+        r.length === d.types.length &&
         r.every(
           (t) =>
+            Array.isArray(t) &&
             t.length === 12 &&
             t.every((n) => Number.isSafeInteger(n) && n >= 0 && n < 50000),
         ),

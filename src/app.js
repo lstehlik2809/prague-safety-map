@@ -19,6 +19,8 @@ import {
   Plus,
   Minus,
   Bike,
+  House,
+  Banknote,
   Car,
   CarFront,
   Wallet,
@@ -41,11 +43,15 @@ import {
   lookup,
   nearest,
   stats,
-  categories,
+  grouped,
+  late,
   sum,
   valid,
 } from "./stats.js";
 import backup from "../data/reports.json" with { type: "json" };
+import archive from "../data/archive-2023.json" with { type: "json" };
+let latest = backup,
+  archiveMode = false;
 const $ = (q) => document.querySelector(q);
 const icon = (i, s = 19) => {
   const el = createElement(i);
@@ -86,43 +92,66 @@ let summary = stats(data),
   accuracy;
 const tr = (a, b) => (cs ? b : a);
 const labels = () =>
-  cs
-    ? [
-        "Krádeže z vozidel",
-        "Krádeže na osobách",
-        "Krádeže kol",
-        "Krádeže aut",
-        "Ublížení na zdraví",
-        "Loupeže",
-      ]
-    : [
-        "Theft from vehicles",
-        "Theft from people",
-        "Bicycle theft",
-        "Vehicle theft",
-        "Assault",
-        "Robbery",
-      ];
+  grouped(data)
+    ? tr(
+        ["Theft", "Burglary", "Fraud", "Violent crime"],
+        ["Krádeže", "Vloupání", "Podvody", "Násilná kriminalita"],
+      )
+    : cs
+      ? [
+          "Krádeže z vozidel",
+          "Krádeže na osobách",
+          "Krádeže kol",
+          "Krádeže aut",
+          "Ublížení na zdraví",
+          "Loupeže",
+        ]
+      : [
+          "Theft from vehicles",
+          "Theft from people",
+          "Bicycle theft",
+          "Vehicle theft",
+          "Assault",
+          "Robbery",
+        ];
 const actions = () =>
-  cs
-    ? [
-        "Nenechávejte ve voze viditelně zavazadla ani elektroniku.",
-        "V davu mějte telefon a peněženku v zavřené kapse.",
-        "Zamkněte rám kola k pevnému stojanu.",
-        "Před odchodem ověřte, že je auto zamčené.",
-        "Při pocitu ohrožení vyhledejte rušné, osvětlené místo.",
-        "Při přepadení dejte přednost vlastnímu bezpečí. V nouzi volejte 158.",
-      ]
-    : [
-        "Keep bags and electronics out of sight when parking.",
-        "Keep your phone and wallet in a zipped pocket in crowds.",
-        "Lock the frame of your bike to a fixed rack.",
-        "Check that your car is locked before leaving it.",
-        "If you feel unsafe, move to a busy, well-lit place.",
-        "Prioritize your safety in a robbery. Call 158 in an emergency.",
-      ];
+  grouped(data)
+    ? tr(
+        [
+          "Keep valuables secured and out of sight.",
+          "Lock doors and close windows when leaving.",
+          "Verify requests for money independently.",
+          "In an emergency call 112 or 158.",
+        ],
+        [
+          "Cennosti mějte zabezpečené a mimo dohled.",
+          "Při odchodu zamkněte dveře a zavřete okna.",
+          "Žádosti o peníze si ověřte nezávisle.",
+          "V nouzi volejte 112 nebo 158.",
+        ],
+      )
+    : cs
+      ? [
+          "Nenechávejte ve voze viditelně zavazadla ani elektroniku.",
+          "V davu mějte telefon a peněženku v zavřené kapse.",
+          "Zamkněte rám kola k pevnému stojanu.",
+          "Před odchodem ověřte, že je auto zamčené.",
+          "Při pocitu ohrožení vyhledejte rušné, osvětlené místo.",
+          "Při přepadení dejte přednost vlastnímu bezpečí. V nouzi volejte 158.",
+        ]
+      : [
+          "Keep bags and electronics out of sight when parking.",
+          "Keep your phone and wallet in a zipped pocket in crowds.",
+          "Lock the frame of your bike to a fixed rack.",
+          "Check that your car is locked before leaving it.",
+          "If you feel unsafe, move to a busy, well-lit place.",
+          "Prioritize your safety in a robbery. Call 158 in an emergency.",
+        ];
 const all = () => tr("All categories", "Všechny kategorie");
-const icons = [Car, Wallet, Bike, CarFront, HeartPulse, ShieldAlert];
+const icons = () =>
+  grouped(data)
+    ? [Wallet, House, Banknote, ShieldAlert]
+    : [Car, Wallet, Bike, CarFront, HeartPulse, ShieldAlert];
 const levels = () =>
   cs
     ? ["Nižší", "Průměrná", "Zvýšená", "Vysoká"]
@@ -137,10 +166,25 @@ const date = (v, month = "short", year = "numeric") =>
   });
 const range = () =>
   date(data.months.at(-period)) + " – " + date(data.months.at(-1));
-const stale = () =>
-  Date.now() -
-    new Date(+data.months[11].slice(0, 4), +data.months[11].slice(4), 1) >
-  1000 * 86400 * 100;
+const stale = () => late(data);
+function coverage() {
+  if (archiveMode)
+    return tr(
+      "2023 archive · Return to latest data",
+      "Archiv 2023 · Zpět na nejnovější data",
+    );
+  if (grouped(data))
+    return tr(
+      "Update delayed · 4 broad categories",
+      "Aktualizace má zpoždění · 4 hlavní kategorie",
+    );
+  return stale()
+    ? tr(
+        "Update delayed · Last verified data",
+        "Aktualizace má zpoždění · Ověřená data",
+      )
+    : tr("6 categories · Czech Police", "6 kategorií · Policie ČR");
+}
 const escape = (s) =>
   s
     .replaceAll("&", "&amp;")
@@ -404,14 +448,15 @@ function panel() {
  <h1>${escape(name)}</h1>
  <div class="meta">${cells[active][2]}<em>·</em>${tr("Prague", "Praha")}, ${tr("Czechia", "Česko")}</div>
  ${btn("period", icon(CalendarDays, 17) + range() + icon(ChevronDown, 16), tr("Reporting period", "Období"), "period")}
+ ${btn(archiveMode ? "latest" : "about", icon(Info, 15) + coverage(), coverage(), "coverage")}
  <section class="summary">
- <div class="row"><h2>${filter < 0 ? tr("Reported incidents", "Evidované případy") : labels()[filter]}</h2><span class="badge l${level}"><i></i>${levels()[level]}</span></div>
+ <div class="row"><h2>${filter < 0 ? tr("Police records", "Policejní záznamy") : labels()[filter]}</h2><span class="badge l${level}"><i></i>${levels()[level]}</span></div>
  <div class="number">${fmt(total)}<span>${desc}</span></div>
  <div class="track"><div style="width:${(100 * total) / Math.max(1, total, avg)}%"></div><i style="left:${(100 * avg) / Math.max(1, total, avg)}%"></i></div>
  <div class="hint">${tr("Prague average", "Průměr Prahy")} · ${fmt(avg)} ${tr("per area", "na oblast")}${btn("about", icon(Info, 15), tr("Method", "Metodika"))}</div>
  </section>
  <section class="breakdown"><div class="row"><h2>${tr("By category", "Podle kategorie")}</h2>${filter < 0 ? icon(SlidersHorizontal, 17) : btn("cat:-1", tr("Show all", "Zobrazit vše"), all(), "link")}</div>
- ${indices.map((i) => btn("cat:" + i, icon(icons[i], 19) + "<span>" + labels()[i] + '</span><div><i style="width:' + (100 * counts[i]) / Math.max(1, ...counts) + '%"></i></div><b>' + counts[i] + "</b>", labels()[i] + " · " + counts[i], "item " + (filter === i ? "chosen" : ""))).join("")}
+ ${indices.map((i) => btn("cat:" + i, icon(icons()[i], 19) + "<span>" + labels()[i] + '</span><div><i style="width:' + (100 * counts[i]) / Math.max(1, ...counts) + '%"></i></div><b>' + counts[i] + "</b>", labels()[i] + " · " + counts[i], "item " + (filter === i ? "chosen" : ""))).join("")}
  </section>
  <section class="trend"><div class="row"><h2>${tr("Monthly reports", "Případy po měsících")}</h2><small id="month"></small></div><div class="bars">${series}</div></section>
  <p class="note">${stale() ? tr("Historical data. ", "Historická data. ") : ""}${tr("Counts reflect police reports. Individual risk also depends on how many people, bikes or vehicles are here.", "Počty vycházejí z policejní evidence. Osobní riziko závisí i na počtu lidí, kol a vozidel v místě.")}</p>
@@ -577,6 +622,24 @@ function locate(follow) {
   } else navigator.geolocation.getCurrentPosition(receive, error, opts);
 }
 function alerts() {
+  if (archiveMode && !tracking) {
+    show(
+      tr("Area alerts", "Upozornění"),
+      "<p>" +
+        tr(
+          "Alerts are unavailable for the 2023 archive.",
+          "Upozornění pro archiv 2023 nejsou dostupná.",
+        ) +
+        "</p>" +
+        textButton(
+          "latest",
+          CalendarDays,
+          tr("Use latest data", "Použít nejnovější data"),
+          "primary wide",
+        ),
+    );
+    return;
+  }
   show(
     tr("Area alerts", "Upozornění"),
     `<p>${tr("Choose a category. Your phone will show an alert when you enter an area with at least five reports and five times the city average.", "Zvolte kategorii. Telefon vás upozorní při vstupu do oblasti s alespoň pěti případy a pětinásobkem průměru Prahy.")}</p>
@@ -587,7 +650,9 @@ function alerts() {
    tracking
      ? ""
      : labels()
-         .map((l, i) => choice("alertcat:" + i, l, i === alertFilter, icons[i]))
+         .map((l, i) =>
+           choice("alertcat:" + i, l, i === alertFilter, icons()[i]),
+         )
          .join("")
  }
  <p>${tr("GPS stays on this device. Map tiles are requested from OpenStreetMap for the visible area.", "GPS zůstává v zařízení. Mapové dlaždice pro viditelnou oblast dodává OpenStreetMap.")}</p>
@@ -598,12 +663,19 @@ function about() {
   show(
     tr("About the data", "O datech"),
     `<p><b>${range()} · ${tr("Czech Police", "Policie ČR")}</b></p>
+ ${
+   grouped(data)
+     ? `<p>${tr("The latest available police archive covers four broad classes. It does not distinguish car theft, bike theft or robberies. The counts come from anonymised locations and can include multiple classifications. The incomplete October 2026 export is excluded.", "Dostupný archiv policejních dat rozlišuje čtyři hlavní kategorie. Samostatné krádeže aut, kol ani loupeže neuvádí. Počty vycházejí z anonymizovaných míst a mohou zahrnovat více klasifikací. Neúplný říjen 2026 jsme vynechali.")}</p><p><a href="https://github.com/Nojmi/praha-pod-lupou/tree/ab1adb19065a87c93bde70c640ea41de7b30b7f3/data">Policie ČR · Praha pod lupou</a></p>`
+     : `
  <p>${tr("The map covers six categories of offences reported to or detected by the police. Dates refer to reports. Locations are anonymised by the police, so counts cannot identify a building or a particular parking space.", "Mapa zachycuje šest kategorií skutků oznámených policii nebo zjištěných policií. Datum označuje evidenci. Policie polohy anonymizuje, proto nelze určit budovu ani konkrétní parkovací místo.")}</p>
- <p>${tr("Each report is counted once, at the place of the offence. If categories overlap, priority follows the order below. Assault means intentional bodily harm.", "Každý skutek počítáme jednou v místě spáchání. Při souběhu kategorií rozhoduje následující pořadí. Ublížením na zdraví se myslí úmyslné ublížení.")}</p>
+ <p>${tr("Each report is counted once, at the place of the offence. If categories overlap, priority follows the order below. Assault means intentional bodily harm.", "Každý skutek počítáme jednou v místě spáchání. Při souběhu kategorií rozhoduje následující pořadí. Ublížením na zdraví se myslí úmyslné ublížení.")}</p>`
+ }
  <p>${labels().join(" · ")}</p><h3>${tr("How areas compare", "Jak porovnáváme oblasti")}</h3>
  <p>${tr("The dashed hexagon is the selected area. Its label uses a nearby place and the district at its centre. We average counts across", "Přerušovaná čára vymezuje oblast. Název je podle blízkého místa a městské části ve středu oblasti. Průměr počítáme z")} ${summary.areas} ${tr("similar H3 cells at least 95% inside Prague, including zero counts. Border counts may be lower. Dots show nonzero counts.", "podobně velkých buněk H3, které leží alespoň z 95 % v Praze, včetně nul. Na hranicích mohou být počty nižší. Body ukazují nenulové hodnoty.")}</p>
  <p>${tr("Colour thresholds start at 1×, 2× and 5× the average, with floors of 1, 2 and 5 reports. Busy areas may have more reports because there are more people and vehicles. These counts cannot estimate personal odds.", "Barevné hranice začínají na 1×, 2× a 5× průměru, minimálně na 1, 2 a 5 případech. Na rušných místech může být více případů kvůli počtu lidí a aut. Osobní pravděpodobnost z počtů nelze odhadnout.")}</p>
- <p>${tr("Monthly update checks retain the last complete year of data if the source is offline. GPS coordinates are processed locally. OpenStreetMap receives map tile requests for the area you view.", "Měsíční kontrola při výpadku zdroje zachová posledních 12 úplných měsíců. GPS zpracovává zařízení. OpenStreetMap dostává požadavky na dlaždice zobrazené oblasti.")}</p>
+ <p>${tr("Daily checks for monthly updates retain the last complete year of data if the source is offline. GPS coordinates are processed locally. OpenStreetMap receives map tile requests for the area you view.", "Každodenní kontrola měsíčních dat při výpadku zdroje zachová posledních 12 úplných měsíců. GPS zpracovává zařízení. OpenStreetMap dostává požadavky na dlaždice zobrazené oblasti.")}</p>
+ <p><a target="_blank" rel="noopener" href="https://github.com/lstehlik2809/prague-safety-map/actions/workflows/data.yml">${tr("Update history", "Historie aktualizací")}</a></p>
+ ${!archiveMode ? textButton("archive", CalendarDays, tr("Detailed archive · 2023", "Podrobný archiv · 2023"), "wide") : ""}
  <p><a href="https://kriminalita.policie.gov.cz/" target="_blank" rel="noopener">Policie ČR</a> · <a href="https://geoportalpraha.cz/">IPR Praha</a> · <a href="https://pid.cz/o-systemu/opendata/">PID</a> · <a href="https://github.com/lstehlik2809/prague-safety-map">GitHub</a></p>
  <p>${tr("To install, use Add to Home Screen in your browser menu or the Share menu in Safari.", "Pro instalaci použijte Přidat na plochu v nabídce prohlížeče nebo nabídce Sdílet v Safari.")}</p>
  ${textButton("agent", Radio, tr("Connect an AI assistant", "Připojit AI asistenta"), "primary wide")}`,
@@ -674,17 +746,36 @@ document.addEventListener("click", (e) => {
     case "period":
       show(
         tr("Reporting period", "Období"),
-        [12, 6, 3]
-          .map((n) =>
-            choice(
-              "months:" + n,
-              date(data.months.at(-n)) + " – " + date(data.months.at(-1)),
-              period === n,
-              CalendarDays,
-            ),
-          )
-          .join(""),
+        choice(
+          archiveMode ? "latest" : "archive",
+          archiveMode
+            ? tr("Latest data", "Nejnovější data")
+            : tr("Detailed archive · 2023", "Podrobný archiv · 2023"),
+          false,
+          CalendarDays,
+        ) +
+          [12, 6, 3]
+            .map((n) =>
+              choice(
+                "months:" + n,
+                date(data.months.at(-n)) + " – " + date(data.months.at(-1)),
+                period === n,
+                CalendarDays,
+              ),
+            )
+            .join(""),
       );
+      break;
+    case "archive":
+    case "latest":
+      stop();
+      archiveMode = a === "archive";
+      data = archiveMode ? archive : latest;
+      filter = -1;
+      alertFilter = 0;
+      period = 12;
+      render();
+      $("aside").scrollTop = 0;
       break;
     case "months":
       stop();
@@ -696,7 +787,7 @@ document.addEventListener("click", (e) => {
         tr("Map category", "Kategorie na mapě"),
         choice("cat:-1", all(), filter < 0, Layers) +
           labels()
-            .map((l, j) => choice("cat:" + j, l, filter === j, icons[j]))
+            .map((l, j) => choice("cat:" + j, l, filter === j, icons()[j]))
             .join(""),
       );
       break;
@@ -733,19 +824,50 @@ document.addEventListener("click", (e) => {
 new ResizeObserver(() => map.invalidateSize()).observe($("#map"));
 render();
 tiles();
-fetch(base + "/api/reports")
-  .then((r) => r.json())
-  .then((d) => {
-    if (
-      valid(d) &&
-      JSON.stringify(d) !== JSON.stringify(data) &&
-      d.months[11] >= data.months[11]
-    ) {
-      data = d;
-      render();
-    }
-  })
-  .catch(() => {});
+function accept(d) {
+  if (
+    !valid(d) ||
+    d.months[11] < latest.months[11] ||
+    JSON.stringify(d) === JSON.stringify(latest)
+  )
+    return;
+  latest = d;
+  save("latestReports", JSON.stringify(d));
+  if (archiveMode) return;
+  if (grouped(d) !== grouped(data)) {
+    stop();
+    filter = -1;
+    alertFilter = 0;
+    toast(
+      tr(
+        "New police categories available. Review your alert settings.",
+        "Nové policejní kategorie jsou dostupné. Zkontrolujte si nastavení upozornění.",
+      ),
+      true,
+    );
+  }
+  data = d;
+  render();
+}
+try {
+  accept(JSON.parse(get("latestReports")));
+} catch {}
+let lastCheck = 0;
+function refresh() {
+  if (Date.now() - lastCheck < 900000) return;
+  lastCheck = Date.now();
+  fetch(base + "/api/reports")
+    .then((r) => r.json())
+    .then(accept)
+    .catch(() => {});
+}
+refresh();
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refresh();
+});
+setInterval(() => {
+  if (!document.hidden) refresh();
+}, 3600000);
 if (!native && "serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 

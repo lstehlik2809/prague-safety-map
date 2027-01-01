@@ -939,3 +939,15 @@ dialog textarea {
     width: 29px;
   }
 }
+.coverage {
+  padding: 8px 0 0;
+  text-align: left;
+  justify-content: flex-start;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.coverage:hover {
+  background: none;
+  text-decoration: underline;
+}

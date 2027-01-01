@@ -8,7 +8,9 @@ An English and Czech map of police reports in Prague. Use a neighbourhood, a PID
 
 ## What the numbers mean
 
-The included historical snapshot covers January through December 2023. It has 9,545 distinct police report IDs for six classes. The phone cannot infer the probability of theft, assault or robbery without exposure data such as parked car hours or the number of people passing through.
+The initial 1.1 release uses 21,401 classifications in four groups (theft, burglary, fraud and violence) across Prague from October 2025 through September 2026. This is a [pinned copy of Czech Police counts from Praha pod lupou](https://github.com/Nojmi/praha-pod-lupou/tree/ab1adb19065a87c93bde70c640ea41de7b30b7f3/data), verified by SHA-256 and clipped to the city boundary. The source documents incomplete reporting in October 2026, so we excluded that month. Without raw IDs we cannot independently deduplicate the copy or infer thefts from cars or bicycles. Compare within the same series only. No exposure information is available to estimate personal odds.
+
+Select the reporting period to view the separate 2023 detail archive (9,545 report IDs, alerts disabled). The following ID and state rules apply only to that file and to direct monthly imports.
 
 - Source [Police of the Czech Republic, Mapy kriminality](https://kriminalita.policie.gov.cz/). The archived [Prague municipality CSV](https://github.com/ondrejsvorc/UJEP/tree/25d7dcc19bdad0aaa355e6c53c1c7af68a6a37ce/1.%20year/ZZD/Kriminalita/Praha) is pinned by SHA-256. Only aggregated counts ship with the app.
 - Use report dates, offence location (relevance 4), state 1 or 2 under the current [v2 codebook](https://github.com/Thepilli/czech_crime/tree/main/reference/codelists). The archival state table appears to use an older scheme. Rows with states 3 and 4 are excluded conservatively. Do not treat these as official totals.
@@ -25,9 +27,11 @@ Use Node 24, npm ci, npm run build, npm test and npm run dev. For native builds 
 
 ## Updates
 
-The GitHub workflow queries the [national monthly police exports](https://kriminalita.policie.gov.cz/api/v2/downloads/) on day 14 every month at 04:17 UTC. Download errors or invalid data leave the previous version intact. The Worker checks the public main branch for aggregate data hourly. The last displayed month is the freshness indicator. The initial download from both the cloud and the GitHub runner failed. Treat the embedded year as historical until a refresh succeeds.
+[See the active series and last download attempt](https://prague-safety-map.louies2809.chatgpt.site/api/status). GitHub Actions runs at 04:17 UTC daily, skipping the national downloads once the monthly target is met. A full intervening calendar month allows time for backfill. For example, January targets November. Each monthly refresh rereads all twelve [national exports](https://kriminalita.policie.gov.cz/api/v2/downloads/) for revisions. It tries ZIP/CSV, then GeoJSON, and can step back up to two end months to find a complete series. A direct export restores the six specific categories. The grouped archive and detailed counts are never mixed.
 
-To refresh from a network that can access the police server, install the packages in .github/workflows/data.yml and run python scripts/refresh.py. Review data/reports.json and push the verified update. For the archived snapshot supply the original CSV as the only argument. Rebuild geometry with python scripts/geo.py districts.geojson stops.json using the IPR layer in WGS84 and the PID stop groups.
+Missing months, unexpected fields, duplicate IDs across months or anomalous volumes prevent publication of that series. These checks cannot guarantee reporting completeness. When delayed, the workflow reports a warning, retains the latest validated window and retries the next day. GitHub stores only aggregates and status. The Worker checks main every five minutes on demand. The workflow compares the public response with the committed series. Clients also check on launch, on return and hourly while open.
+
+Install the Python dependencies in .github/workflows/data.yml and run `python scripts/refresh.py`. Alternatively supply local monthly files via `--directory PATH`. Use `--archive` to reproduce the pinned grouped copy, or `--old-csv PATH` for the separate 2023 archive. Run `python -m unittest discover -s scripts` for simulated outage and recovery tests. Rebuild geometry with python scripts/geo.py districts.geojson stops.json using the IPR layer in WGS84 and the PID stop groups.
 
 ## Cloudflare and MCP
 

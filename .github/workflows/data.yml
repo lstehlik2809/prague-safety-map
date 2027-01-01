@@ -1,23 +1,65 @@
 name: Update police statistics
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/refresh.py', 'scripts/test_refresh.py', '.github/workflows/data.yml']
   schedule:
-    - cron: '17 4 14 * *'
+    - cron: '17 4 * * *'
 permissions:
   contents: write
+concurrency:
+  group: police-statistics
+  cancel-in-progress: false
 jobs:
   refresh:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: pip install shapely==2.1.2 requests==2.32.5 h3==4.3.1
-      - run: python scripts/refresh.py
-      - run: |
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install shapely==2.1.2 requests==2.32.5 h3==4.3.1
+      - name: Test fallback, missing months and recovery
+        run: python -m unittest discover -s scripts
+      - name: Reproduce pinned archive on pipeline changes
+        if: github.event_name != 'schedule'
+        run: |
+          if [ "$(jq -r .source data/reports.json)" = police-archive-2026 ]; then
+            python scripts/refresh.py --archive
+            git diff --exit-code --stat -- data/reports.json
+          fi
+      - name: Refresh the rolling year from Czech Police
+        run: |
+          python scripts/refresh.py
+          jq -r '"**" + .state + "** · Published through " + .through + " · Target " + .target + " · Source " + .source + " · Last attempted " + .checked' data/status.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish validated data and last check
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/reports.json
+          git add -- data/reports.json data/status.json
           if ! git diff --cached --quiet; then
-            git commit -m "Update rolling Prague police counts"
-            git push
+            git commit -m "Check Prague police exports through $(jq -r .target data/status.json) · $(jq -r .state data/status.json)" -- data/reports.json data/status.json
+            git push origin HEAD:main
           fi
+      - name: Confirm the public API serves the published series
+        run: |
+          python - <<'PY'
+          import json, time, requests
+          expected = json.load(open("data/reports.json"))
+          url = "https://prague-safety-map.louies2809.chatgpt.site/api/reports"
+          for attempt in range(16):
+              try:
+                  if requests.get(url, params={"verify": time.time_ns()}, timeout=15).json() == expected:
+                      print("Public API matches", expected["months"][-1])
+                      break
+              except (requests.RequestException, ValueError):
+                  pass
+              time.sleep(45)
+          else:
+              raise SystemExit("Public data do not match main after cache expiry")
+          PY
