@@ -8,6 +8,8 @@ import {
   Bell,
   BellRing,
   Info,
+  Download,
+  Share,
   MapPin,
   CalendarDays,
   ChevronDown,
@@ -322,6 +324,14 @@ function nav() {
     ) +
     textButton("agent", Radio, tr("Connect an agent", "Připojit agenta")) +
     textButton("about", Info, tr("About the data", "O datech")) +
+    (native
+      ? ""
+      : textButton(
+          "install",
+          Download,
+          tr("Install", "Nainstalovat"),
+          "install-link",
+        )) +
     "<i></i>" +
     btn(
       "lang",
@@ -480,7 +490,7 @@ function render() {
 const modal = $("dialog");
 function show(title, body) {
   modal.innerHTML =
-    '<div class="row"><h2>' +
+    '<div class="row"><h2 id="dialog-title">' +
     title +
     "</h2>" +
     btn("close", icon(X, 21), tr("Close", "Zavřít")) +
@@ -659,6 +669,35 @@ function alerts() {
  ${textButton(tracking ? "stop" : "start", Bell, tracking ? tr("Stop tracking", "Ukončit sledování") : tr("Enable location & alerts", "Povolit polohu a upozornění"), "primary wide")}`,
   );
 }
+function installGuide() {
+  const apple =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const title = tr("Install on your phone", "Instalace do telefonu");
+  const apk =
+    "https://github.com/lstehlik2809/prague-safety-map/releases/download/v1.1.0-preview.1/Prague-Safety-Map-1.1-preview.apk";
+  const android = `<section class="install-guide" aria-labelledby="android-title">
+    <h3 id="android-title">Android</h3>
+    <p>${tr("Version 1.1 · Test release outside Google Play", "Verze 1.1 · Testovací verze mimo Google Play")}</p>
+    <a class="primary apk" href="${apk}" rel="noreferrer">${icon(Download, 18)}${tr("Download APK", "Stáhnout APK")} · 3 MB</a>
+    <ol>
+      <li>${tr("Open the downloaded APK on your phone.", "V telefonu otevřete stažený soubor APK.")}</li>
+      <li>${tr("If prompted, allow installs from this browser. Tap <b>Install</b>. You can turn that permission off afterwards.", "Pokud se telefon zeptá, povolte instalaci z tohoto prohlížeče. Klepněte na <b>Instalovat</b>. Oprávnění pak můžete zase vypnout.")}</li>
+      <li>${tr("For background alerts, open <b>Area alerts</b> and allow precise location and notifications.", "Pro sledování na pozadí otevřete v aplikaci <b>Upozornění</b> a povolte přesnou polohu a oznámení.")}</li>
+    </ol>
+  </section>`;
+  const iphone = `<section class="install-guide" aria-labelledby="iphone-title">
+    <h3 id="iphone-title">iPhone</h3>
+    <ol>
+      <li>${tr("Open this map in <b>Safari</b> and tap", "Otevřete tuto mapu v <b>Safari</b> a klepněte na")} ${icon(Share, 16)} <b>${tr("Share", "Sdílet")}</b>.</li>
+      <li>${tr("Choose <b>Add to Home Screen</b>. If shown, turn on <b>Open as Web App</b>, then tap <b>Add</b>.", "Vyberte <b>Přidat na plochu</b>. Pokud vidíte volbu <b>Otevřít jako webovou aplikaci</b>, zapněte ji a klepněte na <b>Přidat</b>.")}</li>
+    </ol>
+    <p>${tr("On iPhone, location updates and area alerts work only while the map is visible.", "Na iPhonu funguje sledování polohy a upozornění jen při zobrazené mapě.")}</p>
+  </section>`;
+  show(title, apple ? iphone + android : android + iphone);
+  modal.scrollTop = 0;
+}
+
 function about() {
   show(
     tr("About the data", "O datech"),
@@ -677,7 +716,7 @@ function about() {
  <p><a target="_blank" rel="noopener" href="https://github.com/lstehlik2809/prague-safety-map/actions/workflows/data.yml">${tr("Update history", "Historie aktualizací")}</a></p>
  ${!archiveMode ? textButton("archive", CalendarDays, tr("Detailed archive · 2023", "Podrobný archiv · 2023"), "wide") : ""}
  <p><a href="https://kriminalita.policie.gov.cz/" target="_blank" rel="noopener">Policie ČR</a> · <a href="https://geoportalpraha.cz/">IPR Praha</a> · <a href="https://pid.cz/o-systemu/opendata/">PID</a> · <a href="https://github.com/lstehlik2809/prague-safety-map">GitHub</a></p>
- <p>${tr("To install, use Add to Home Screen in your browser menu or the Share menu in Safari.", "Pro instalaci použijte Přidat na plochu v nabídce prohlížeče nebo nabídce Sdílet v Safari.")}</p>
+ ${native ? "" : textButton("install", Download, tr("Install on Android or iPhone", "Instalace na Android a iPhone"), "wide install-link")}
  ${textButton("agent", Radio, tr("Connect an AI assistant", "Připojit AI asistenta"), "primary wide")}`,
   );
 }
@@ -715,6 +754,9 @@ document.addEventListener("click", (e) => {
       cs = !!i;
       save("lang", cs ? "cs" : "en");
       render();
+      break;
+    case "install":
+      installGuide();
       break;
     case "about":
       about();
@@ -917,3 +959,15 @@ function connect() {
   update();
 }
 if (location.hash === "#agent") connect();
+if (!native && location.hash === "#install") installGuide();
+window.addEventListener("hashchange", () => {
+  if (!native && location.hash === "#install") installGuide();
+});
+modal.addEventListener("close", () => {
+  if (!modal.open && location.hash === "#install")
+    history.replaceState(
+      history.state,
+      "",
+      location.pathname + location.search,
+    );
+});

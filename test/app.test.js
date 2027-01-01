@@ -155,6 +155,15 @@ test("English map, language, category, theme, zoom, search and location states",
   );
   click("plus");
   click("minus");
+  click("install");
+  assert.ok($("dialog").open);
+  assert.equal($(".install-guide h3").textContent, "Android");
+  assert.match($("dialog").textContent, /Add to Home Screen/);
+  assert.equal(
+    $("dialog .apk").href,
+    "https://github.com/lstehlik2809/prague-safety-map/releases/download/v1.1.0-preview.1/Prague-Safety-Map-1.1-preview.apk",
+  );
+  click("close");
   click("agent");
   assert.match($("#instructions").value, /Wait for consent/);
   $("#cadence").value = "daily";
@@ -166,6 +175,23 @@ test("English map, language, category, theme, zoom, search and location states",
   click("lang");
   click("set:1");
   assert.equal(d.documentElement.lang, "cs");
+  Object.defineProperty(w.navigator, "userAgent", {
+    value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)",
+  });
+  w.location.hash = "install";
+  await pause();
+  assert.ok($("dialog").open);
+  assert.equal($(".install-guide h3").textContent, "iPhone");
+  assert.match($("dialog").textContent, /Přidat na plochu/);
+  assert.match($("dialog").textContent, /jen při zobrazené mapě/);
+  assert.match($("dialog .apk").textContent, /Stáhnout APK/);
+  click("close");
+  $("dialog").dispatchEvent(new w.Event("close"));
+  assert.equal(w.location.hash, "");
+  click("about");
+  $("dialog .install-link").click();
+  assert.equal($("#dialog-title").textContent, "Instalace do telefonu");
+  click("close");
   click("cat:0");
   assert.match(
     $(".summary h2").textContent,

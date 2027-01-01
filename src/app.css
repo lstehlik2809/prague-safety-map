@@ -951,3 +951,73 @@ dialog textarea {
   background: none;
   text-decoration: underline;
 }
+.install-link {
+  color: var(--accent);
+  background: var(--soft);
+}
+.install-link:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.install-guide + .install-guide {
+  margin-top: 21px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.install-guide h3 {
+  font-size: 17px;
+  letter-spacing: -0.3px;
+}
+.install-guide p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.install-guide ol {
+  margin: 10px 0 0;
+  padding-left: 1.4em;
+  line-height: 1.55;
+}
+.install-guide li {
+  padding-left: 4px;
+  margin-bottom: 7px;
+}
+.install-guide li::marker {
+  font-weight: 700;
+  color: var(--accent);
+}
+.install-guide li svg {
+  vertical-align: text-bottom;
+  color: var(--accent);
+}
+.apk {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  margin: 12px 0 14px;
+  border-radius: 9px;
+  font-weight: 650;
+  text-decoration: none;
+}
+@media (min-width: 520px) and (max-width: 1070px) {
+  nav button:not(.install-link) span {
+    display: none;
+  }
+  nav .install-link {
+    width: auto;
+  }
+  nav .install-link span {
+    display: inline;
+  }
+}
+@media (max-width: 480px) {
+  nav:has(.install-link) [data-action="about"] {
+    display: none;
+  }
+  dialog:has(.install-guide) {
+    padding: 18px 20px 22px;
+  }
+  dialog:has(.install-guide) h2 {
+    font-size: 19px;
+  }
+}
