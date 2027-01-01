@@ -1,0 +1,25 @@
+name: Update police statistics
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 14 * *'
+  push:
+    paths: ['scripts/refresh.py', '.github/workflows/data.yml']
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install shapely==2.1.2 requests==2.32.5 h3==4.3.1
+      - run: python scripts/refresh.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/reports.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update rolling Prague police counts"
+            git push
+          fi
