@@ -71,7 +71,7 @@ for (const size of [192, 512]) {
       .toBuffer(),
     true,
   );
-  icons.push({ src: "/" + name, sizes: size + "x" + size, type: "image/png" });
+  icons.push({ src: "./" + name, sizes: size + "x" + size, type: "image/png" });
 }
 await add(
   "app.webmanifest",
@@ -79,7 +79,8 @@ await add(
   JSON.stringify({
     name: "Prague Safety Map",
     short_name: "Prague Safety",
-    start_url: "/",
+    start_url: "./",
+    scope: "./",
     display: "standalone",
     background_color: "#ffffff",
     theme_color: "#00766b",
@@ -123,3 +124,13 @@ await build({
   minify: true,
 });
 await copyFile(".openai/hosting.json", "dist/.openai/hosting.json");
+
+// Export only public client files. Keep the Worker bundle and credentials out of Pages.
+await mkdir("dist/pages", { recursive: true });
+for (const [path, [, content, binary]] of Object.entries(files)) {
+  await writeFile(
+    "dist/pages" + path,
+    binary ? Buffer.from(content, "base64") : content,
+  );
+}
+await writeFile("dist/pages/.nojekyll", "");

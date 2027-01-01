@@ -3,9 +3,11 @@ import { Geolocation } from "@capacitor/geolocation";
 import { LocalNotifications } from "@capacitor/local-notifications";
 const BG = registerPlugin("BackgroundGeolocation");
 export const native = Capacitor.isNativePlatform();
-export const base = native
-  ? "https://prague-safety-map.louies2809.chatgpt.site"
-  : location.origin;
+// GitHub Pages serves static assets. Only the optional agent integration needs a server.
+export const base =
+  native || location.hostname.endsWith(".github.io")
+    ? "https://prague-safety-map.louies2809.chatgpt.site"
+    : location.origin;
 export function untrack(id) {
   if (native) BG.removeWatcher({ id }).catch(() => {});
   else navigator.geolocation.clearWatch(id);

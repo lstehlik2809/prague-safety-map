@@ -898,7 +898,10 @@ let lastCheck = 0;
 function refresh() {
   if (Date.now() - lastCheck < 900000) return;
   lastCheck = Date.now();
-  fetch(base + "/api/reports")
+  fetch(
+    "https://raw.githubusercontent.com/lstehlik2809/prague-safety-map/main/data/reports.json",
+    { referrerPolicy: "no-referrer" },
+  )
     .then((r) => r.json())
     .then(accept)
     .catch(() => {});
@@ -911,7 +914,7 @@ setInterval(() => {
   if (!document.hidden) refresh();
 }, 3600000);
 if (!native && "serviceWorker" in navigator)
-  navigator.serviceWorker.register("/sw.js").catch(() => {});
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
 
 function copyText(value) {
   const status = $("#copy-status");
@@ -939,7 +942,7 @@ function connect() {
     `
  <p>${tr("Add this public MCP server to your agent using Streamable HTTP. No key required.", "Do agenta přidejte tento veřejný MCP server přes Streamable HTTP. Klíč není potřeba.")}</p>
  <div class="endpoint"><code>${base}/api/mcp</code>${btn("copy", icon(Copy), tr("Copy URL", "Zkopírovat URL"))}</div>
- <p><a href="${base}/prague-safety-plugin.zip" download>${tr("Download agent plugin (.zip)", "Stáhnout plugin pro agenta (.zip)")}</a> · <a href="https://github.com/lstehlik2809/prague-safety-map/tree/main/agent-plugin" target="_blank" rel="noopener">${tr("Setup guide", "Návod")}</a></p>
+ <p><a href="${native ? base : "."}/prague-safety-plugin.zip" download>${tr("Download agent plugin (.zip)", "Stáhnout plugin pro agenta (.zip)")}</a> · <a href="https://github.com/lstehlik2809/prague-safety-map/tree/main/agent-plugin" target="_blank" rel="noopener">${tr("Setup guide", "Návod")}</a></p>
  <label>${tr("When to check", "Kdy kontrolovat")}${select("cadence", { plan: tr("When we plan a trip", "Při plánování cesty"), changes: tr("On calendar changes", "Při změnách v kalendáři"), quarter: tr("Every 15 minutes", "Každých 15 minut"), daily: tr("Daily at 08:00 in Prague", "Denně v 8:00 pražského času") })}</label>
  <label>${tr("Before sharing a place", "Před sdílením místa")}${select("consent", { ask: tr("Ask me first", "Nejdřív se zeptat"), auto: tr("Check approved destinations automatically", "Schválené cíle ověřovat automaticky") })}</label>
  <p>${tr("Paste these instructions into your agent. Calendar triggers require calendar permission and scheduling support in that agent. No schedule is activated here.", "Pokyny vložte do svého agenta. Pro kontrolu kalendáře musí mít agent přístup ke kalendáři a podporovat spouštění úloh. Tady se plán nespustí.")}</p>

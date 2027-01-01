@@ -1,6 +1,6 @@
 # Prague Safety Map
 
-[Open the map](https://prague-safety-map.louies2809.chatgpt.site) · [Android test builds](https://github.com/lstehlik2809/prague-safety-map/releases) · [Data update status](https://github.com/lstehlik2809/prague-safety-map/actions/workflows/data.yml)
+[Open the map](https://lstehlik2809.github.io/prague-safety-map/) · [Install on a phone](https://lstehlik2809.github.io/prague-safety-map/#install) · [Android test builds](https://github.com/lstehlik2809/prague-safety-map/releases) · [Data update status](https://github.com/lstehlik2809/prague-safety-map/actions/workflows/data.yml)
 
 Remote MCP endpoint for compatible assistants — `https://prague-safety-map.louies2809.chatgpt.site/api/mcp`
 
@@ -27,11 +27,17 @@ Use Node 24, npm ci, npm run build, npm test and npm run dev. For native builds 
 
 ## Updates
 
-[See the active series and last download attempt](https://prague-safety-map.louies2809.chatgpt.site/api/status). GitHub Actions runs at 04:17 UTC daily, skipping the national downloads once the monthly target is met. A full intervening calendar month allows time for backfill. For example, January targets November. Each monthly refresh rereads all twelve [national exports](https://kriminalita.policie.gov.cz/api/v2/downloads/) for revisions. It tries ZIP/CSV, then GeoJSON, and can step back up to two end months to find a complete series. A direct export restores the six specific categories. The grouped archive and detailed counts are never mixed.
+[See the active series and last download attempt](https://github.com/lstehlik2809/prague-safety-map/blob/main/data/status.json). GitHub Actions runs at 04:17 UTC daily, skipping the national downloads once the monthly target is met. A full intervening calendar month allows time for backfill. For example, January targets November. Each monthly refresh rereads all twelve [national exports](https://kriminalita.policie.gov.cz/api/v2/downloads/) for revisions. It tries ZIP/CSV, then GeoJSON, and can step back up to two end months to find a complete series. A direct export restores the six specific categories. The grouped archive and detailed counts are never mixed.
 
 Missing months, unexpected fields, duplicate IDs across months or anomalous volumes prevent publication of that series. These checks cannot guarantee reporting completeness. When delayed, the workflow reports a warning, retains the latest validated window and retries the next day. GitHub stores only aggregates and status. The Worker checks main every five minutes on demand. The workflow compares the public response with the committed series. Clients also check on launch, on return and hourly while open.
 
 Install the Python dependencies in .github/workflows/data.yml and run `python scripts/refresh.py`. Alternatively supply local monthly files via `--directory PATH`. Use `--archive` to reproduce the pinned grouped copy, or `--old-csv PATH` for the separate 2023 archive. Run `python -m unittest discover -s scripts` for simulated outage and recovery tests. Rebuild geometry with python scripts/geo.py districts.geojson stops.json using the IPR layer in WGS84 and the PID stop groups.
+
+## GitHub Pages
+
+The primary public map is hosted at [lstehlik2809.github.io/prague-safety-map](https://lstehlik2809.github.io/prague-safety-map/). The web client reads the validated aggregate file from the public GitHub main branch. Map tiles come from OpenStreetMap. No OpenAI account or Sites request is needed to use the map. A bundled copy and locally cached newer counts keep statistics available during outages.
+
+Run `npm ci && npm run build && npm test` with Node 24. Only `dist/pages/` belongs on the Pages branch. The publish workflow updates the root of `gh-pages` on web changes. The daily data workflow updates main independently, so new counts reach existing clients without rebuilding. The old 1.1 Android release and remote MCP clients still use the original Worker address. Keep it online until these clients have migrated.
 
 ## Cloudflare and MCP
 
@@ -47,6 +53,6 @@ The agent must have permission to share a location. The MCP server cannot read a
 
 ## Agent plugin and calendar scheduling
 
-[Configure an agent](https://prague-safety-map.louies2809.chatgpt.site/#agent) or [download the plugin](https://prague-safety-map.louies2809.chatgpt.site/prague-safety-plugin.zip). The [agent guide](agent-plugin/README.md) includes MCP over HTTP, a stdio bridge, Codex and Claude plugin manifests, user instructions and an optional local iCalendar reader. The default is to ask before sending a destination. Use check_destination with a place name and activity when coordinates are unavailable.
+[Configure an agent](https://lstehlik2809.github.io/prague-safety-map/#agent) or [download the plugin](https://lstehlik2809.github.io/prague-safety-map/prague-safety-plugin.zip). The [agent guide](agent-plugin/README.md) includes MCP over HTTP, a stdio bridge, Codex and Claude plugin manifests, user instructions and an optional local iCalendar reader. The default is to ask before sending a destination. Use check_destination with a place name and activity when coordinates are unavailable.
 
     {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"check_destination","arguments":{"place":"Karlín, Praha","activity":"parking"}}}

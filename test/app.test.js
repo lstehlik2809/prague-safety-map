@@ -69,7 +69,7 @@ test("point, period and category have the same meaning for agents and map", asyn
 });
 test("English map, language, category, theme, zoom, search and location states", async (t) => {
   const dom = new JSDOM(read("index.html"), {
-    url: "https://test.invalid/",
+    url: "https://lstehlik2809.github.io/prague-safety-map/",
     runScripts: "outside-only",
     pretendToBeVisual: true,
   });
@@ -81,7 +81,19 @@ test("English map, language, category, theme, zoom, search and location states",
   w.ResizeObserver = class {
     observe() {}
   };
-  w.fetch = async () => ({ json: () => data });
+  const requests = [];
+  w.fetch = async (url) => {
+    requests.push(url);
+    return { json: () => data };
+  };
+  let swPath;
+  Object.defineProperty(w.navigator, "serviceWorker", {
+    value: {
+      register: async (path) => {
+        swPath = new URL(path, w.location.href).pathname;
+      },
+    },
+  });
   w.SVGSVGElement.prototype.createSVGRect = () => ({});
   w.HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
@@ -112,6 +124,10 @@ test("English map, language, category, theme, zoom, search and location states",
   w.ontouchstart = null;
   w.L_DISABLE_3D = true;
   w.eval(read("app.js"));
+  assert.equal(swPath, "/prague-safety-map/sw.js");
+  assert.deepEqual(requests, [
+    "https://raw.githubusercontent.com/lstehlik2809/prague-safety-map/main/data/reports.json",
+  ]);
   assert.equal(d.documentElement.lang, "en");
   assert.equal(d.documentElement.dataset.theme, "light");
   assert.equal($("h1").textContent, "Vinohrady");
@@ -165,6 +181,14 @@ test("English map, language, category, theme, zoom, search and location states",
   );
   click("close");
   click("agent");
+  assert.equal(
+    $(".endpoint code").textContent,
+    "https://prague-safety-map.louies2809.chatgpt.site/api/mcp",
+  );
+  assert.equal(
+    $("dialog a[download]").pathname,
+    "/prague-safety-map/prague-safety-plugin.zip",
+  );
   assert.match($("#instructions").value, /Wait for consent/);
   $("#cadence").value = "daily";
   $("#cadence").onchange();

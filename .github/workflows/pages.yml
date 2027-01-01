@@ -1,0 +1,66 @@
+name: Publish map to GitHub Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'scripts/build.mjs'
+      - 'agent-plugin/**'
+      - 'data/**'
+      - 'package*.json'
+      - '.github/workflows/pages.yml'
+concurrency:
+  group: publish-map
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm run build && npm test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: static-map
+          path: dist/pages/
+          include-hidden-files: true
+          retention-days: 1
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: gh-pages
+      - uses: actions/download-artifact@v5
+        with:
+          name: static-map
+          path: ${{ runner.temp }}/static
+      - name: Publish only public files to the Pages branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s "$RUNNER_TEMP/static/index.html"
+          test -f "$RUNNER_TEMP/static/.nojekyll"
+          rsync -a --exclude=.git --delete "$RUNNER_TEMP/static/" ./
+          git add -A -- .
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Publish map from $GITHUB_SHA"
+            git push origin HEAD:gh-pages
+          fi
+          # Push events from GITHUB_TOKEN don't trigger a branch build automatically.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
