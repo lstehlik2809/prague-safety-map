@@ -83,24 +83,23 @@ await add(
     scope: "./",
     display: "standalone",
     background_color: "#ffffff",
-    theme_color: "#00766b",
+    theme_color: "#1f3a68",
     icons,
   }),
 );
-for (const [name, subset] of [
-  ["font", "latin"],
-  ["ext", "latin-ext"],
+for (const [name, family] of [
+  ["text", "sofia-sans"],
+  ["display", "sofia-sans-condensed"],
 ])
-  await add(
-    name + ".woff2",
-    "font/woff2",
-    await readFile(
-      "node_modules/@fontsource-variable/inter/files/inter-" +
-        subset +
-        "-wght-normal.woff2",
-    ),
-    true,
-  );
+  for (const subset of ["latin", "latin-ext"])
+    await add(
+      name + (subset === "latin" ? "" : "-ext") + ".woff2",
+      "font/woff2",
+      await readFile(
+        `node_modules/@fontsource-variable/${family}/files/${family}-${subset}-wght-normal.woff2`,
+      ),
+      true,
+    );
 await add(
   "sw.js",
   "application/javascript",

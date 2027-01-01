@@ -12,7 +12,8 @@ import {
   places,
   cells,
 } from "../src/stats.js";
-import data from "../data/reports.json" with { type: "json" };
+import data from "../data/areas.json" with { type: "json" };
+import whole from "../data/reports.json" with { type: "json" };
 import archive from "../data/archive-2023.json" with { type: "json" };
 const read = (file) => readFileSync("dist/client/" + file, "utf8");
 test("data contract and edge checks", () => {
@@ -20,22 +21,32 @@ test("data contract and edge checks", () => {
   assert.ok(valid(archive));
   assert.ok(!valid({ ...data, months: Array(12).fill("202601") }));
   if (data.source === "police-archive-2026") {
-    assert.equal(
-      Object.values(data.counts)
+    const total = (d) =>
+      Object.values(d.counts)
         .flat(2)
-        .reduce((a, b) => a + b, 0),
-      21401,
-    );
+        .reduce((a, b) => a + b, 0);
+    assert.equal(total(whole), 21401);
+    assert.ok(Math.abs(total(data) - 21401) < 5, "spreading keeps the total");
     assert.equal(data.months[11], "202609");
+    assert.deepEqual(whole.months, data.months);
     const point = { latitude: 50.0753, longitude: 14.4385 };
     assert.deepEqual(
       Object.values(report(point, data).allCategories),
-      [163, 71, 50, 41],
+      [188, 87, 55, 46],
     );
     const bike = report({ ...point, category: "bicycle" }, data);
-    assert.equal(bike.status, "unavailable");
+    assert.equal(bike.status, "archive");
     assert.equal(bike.alert, false);
-    assert.equal(bike.total, undefined);
+    assert.equal(bike.period[0], "202301");
+    assert.match(bike.source, /2023/);
+    assert.equal(
+      report({ ...point, category: "theft" }, archive).status,
+      "unavailable",
+    );
+    // No police zone is centred in this hexagon, yet several zones cover it.
+    const kolovraty = lookup(50.0114, 14.6257);
+    assert.ok(!whole.counts[kolovraty]);
+    assert.ok(stats(data).values[kolovraty].total > 0);
   }
   assert.ok(!valid({ ...data, months: data.months.slice(1) }));
   assert.equal(lookup(49.8, 14.4), undefined);
@@ -50,8 +61,18 @@ test("point, period and category have the same meaning for agents and map", asyn
   const id = lookup(location.latitude, location.longitude);
   assert.equal(
     m.total,
-    data.counts[id][0].slice(-3).reduce((a, b) => a + b),
+    Math.round(data.counts[id][0].slice(-3).reduce((a, b) => a + b)),
   );
+  // Few records never rank, whatever the category or period.
+  for (const d of [data, archive])
+    for (const months of [3, 6, 12])
+      for (let f = -1; f < d.types.length; f++) {
+        const s = stats(d, months, f);
+        assert.ok(
+          Object.values(s.values).every((v) => v.total >= 5 || v.level < 2),
+        );
+        assert.ok(s.cuts[0] <= s.cuts[1] && s.cuts[1] <= s.cuts[2]);
+      }
   assert.equal(stats(data, 3, 0).values[id].total, m.total);
   assert.throws(() => report({ ...location, months: 7 }, data));
   const call = async (method, params) =>
@@ -126,14 +147,15 @@ test("English map, language, category, theme, zoom, search and location states",
   w.eval(read("app.js"));
   assert.equal(swPath, "/prague-safety-map/sw.js");
   assert.deepEqual(requests, [
-    "https://raw.githubusercontent.com/lstehlik2809/prague-safety-map/main/data/reports.json",
+    "https://raw.githubusercontent.com/lstehlik2809/prague-safety-map/main/data/areas.json",
   ]);
   assert.equal(d.documentElement.lang, "en");
   assert.equal(d.documentElement.dataset.theme, "light");
   assert.equal($("h1").textContent, "Vinohrady");
-  assert.ok($(".spot"));
+  assert.ok($(".count"));
+  assert.equal(d.querySelectorAll(".cell").length, Object.keys(cells).length);
   // Exercise Leaflet's actual mouse and two-touch handlers in a simulated DOM.
-  const markers = () => d.querySelectorAll(".spot").length;
+  const markers = () => d.querySelectorAll(".count").length;
   const pause = () => new Promise((resolve) => setTimeout(resolve, 450));
   const initial = markers();
   b.dispatchEvent(
@@ -258,8 +280,10 @@ test("agent resolves known places, rejects event details and clarifies unknowns"
   );
   assert.equal(matched.matchedPlace, "Karlín");
   if (grouped(data)) {
-    assert.equal(matched.status, "unavailable");
+    assert.equal(matched.status, "archive");
     assert.equal(matched.requestedCategory, "from_vehicle");
+    assert.equal(matched.category, "from_vehicle");
+    assert.equal(matched.period.at(-1), "202312");
     assert.equal(matched.alert, false);
   } else assert.equal(matched.category, "from_vehicle");
   assert.equal(

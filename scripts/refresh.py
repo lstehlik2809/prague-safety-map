@@ -1,4 +1,4 @@
-"""Publish a rolling year of Prague counts. Never fill gaps with estimates."""
+"""Publish a rolling year of Prague counts. Never fill missing months with estimates."""
 import argparse
 import csv
 import datetime as dt
@@ -21,7 +21,11 @@ from shapely.geometry import shape
 GEO = json.loads(Path("data/geo.json").read_text())
 CITY = shape(dict(type="MultiPolygon" if GEO["multi"] else "Polygon", coordinates=GEO["city"]))
 shapely.prepare(CITY)
-OUT = Path("data/reports.json")
+# Police zones as [lon, lat, {hexagon: share of area}]. Built by scripts/zones.py.
+ZONES = json.loads(Path("data/zones.json").read_text())
+TREE = shapely.STRtree(shapely.points([z[:2] for z in ZONES]))
+OUT = Path("data/reports.json")  # Whole records at zone centres, for clients up to 1.1.
+AREAS = Path("data/areas.json")  # The same records spread over each zone's area.
 STATUS = Path("data/status.json")
 TYPES = (41, 43, 42, 37, 8, 3)
 GROUPS = {"Krádeže": 35, "Krádeže vloupáním": 18, "Podvody": 54, "Násilná": 1}
@@ -45,16 +49,47 @@ def target(today):
     return shift(today.strftime("%Y%m"), -2)
 
 
-def grid(x, y):
+def locate(x, y):
+    """Return the index of the police zone, or None outside Prague."""
     x, y = float(x), float(y)
     if not (math.isfinite(x) and math.isfinite(y)):
         raise ValueError("Invalid coordinates")
     if not (14.2 < x < 14.72 and 49.92 < y < 50.19 and shapely.contains_xy(CITY, x, y)):
         return None
-    key = h3.latlng_to_cell(y, x, 8)
+    return int(TREE.nearest(shapely.Point(x, y)))
+
+
+def check_zones(points):
+    """Tolerate a few rare zones unseen in the archives, but not a new zoning."""
+    moved = sum(math.dist(p, ZONES[i][:2]) > 0.0005 for p, i in points.items())
+    if moved > 0.05 * len(points):
+        raise ValueError(f"{moved} of {len(points)} police zones moved. Rebuild data/zones.json")
+
+
+def home(zone):
+    key = h3.latlng_to_cell(ZONES[zone][1], ZONES[zone][0], 8)
     if key not in GEO["cells"]:
         raise ValueError("Unknown cell")
     return key
+
+
+def series(zones, months, types, source):
+    """Return whole counts by zone centre and counts spread by area."""
+    counts = defaultdict(lambda: [[0] * 12 for _ in types])
+    spread = defaultdict(lambda: [[0] * 12 for _ in types])
+    for zone, rows in sorted(zones.items()):
+        key, shares = home(zone), ZONES[zone][2]
+        whole = sum(shares.values())
+        for t, row in enumerate(rows):
+            for m, n in enumerate(row):
+                if not n:
+                    continue
+                counts[key][t][m] += n
+                for cell, share in shares.items():
+                    spread[cell][t][m] += n * share / whole
+    d = snapshot(months, types, counts, source)
+    spread = {k: [[round(n, 2) for n in row] for row in rows] for k, rows in spread.items()}
+    return d, dict(d, counts=spread)
 
 
 def snapshot(months, types, counts, source):
@@ -72,14 +107,16 @@ def grouped_archive(raw):
     if hashlib.sha256(raw).hexdigest() != DIGEST:
         raise ValueError("Unrecognised archive version")
     months = window("202609")  # October 2026 was still incomplete at extraction.
-    counts = defaultdict(lambda: [[0] * 12 for _ in GROUPS])
+    zones, points = defaultdict(lambda: [[0] * 12 for _ in GROUPS]), {}
     for row in csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))):
         if row["class"] not in GROUPS or row["month"] not in months:
             continue
-        key = grid(row["lon"], row["lat"])
-        if key:
-            counts[key][list(GROUPS).index(row["class"])][months.index(row["month"])] += int(row["count"])
-    return snapshot(months, GROUPS.values(), counts, "police-archive-2026")
+        zone = locate(row["lon"], row["lat"])
+        if zone is not None:
+            points[float(row["lon"]), float(row["lat"])] = zone
+            zones[zone][list(GROUPS).index(row["class"])][months.index(row["month"])] += int(row["count"])
+    check_zones(points)
+    return series(zones, months, list(GROUPS.values()), "police-archive-2026")
 
 
 def csv_rows(raw):
@@ -114,32 +151,34 @@ def police_rows(raw, key, fmt):
 
 
 def select(rows, months):
-    cases = {}
+    cases, points = {}, {}
     for row, x, y, codes in rows:
         if str(row["relevance"]) != "4" or str(row["state"]) not in ("1", "2"):
             continue
         selected = [TYPES.index(int(t)) for t in codes if int(t) in TYPES]
         if not selected:
             continue
-        key = grid(x, y)
-        if not key:
+        zone = locate(x, y)
+        if zone is None:
             continue
+        points[float(x), float(y)] = zone
         month = row["date"][:7].replace("-", "")
         if month not in months:
             continue
         identifier = str(row["id"])
         if not identifier.isdigit():
             raise ValueError("Missing police ID")
-        value = (min(selected), key, months.index(month))
+        value = (min(selected), zone, months.index(month))
         cases[identifier] = min(value, cases.get(identifier, value))
+    check_zones(points)
     return cases
 
 
 def detailed(cases, months, source="police"):
-    counts = defaultdict(lambda: [[0] * 12 for _ in TYPES])
-    for t, key, m in cases.values():
-        counts[key][t][m] += 1
-    return snapshot(months, TYPES, counts, source)
+    zones = defaultdict(lambda: [[0] * 12 for _ in TYPES])
+    for t, zone, m in cases.values():
+        zones[zone][t][m] += 1
+    return series(zones, months, TYPES, source)
 
 
 def download(key, fmt):
@@ -158,7 +197,7 @@ def official(end, fetch=download, seen=None):
             batch = seen[key]
             if not batch or cases.keys() & batch.keys():
                 raise RuntimeError("Missing or overlapping month " + key)
-            cases.update((i, (t, cell, months.index(key))) for i, (t, cell, _) in batch.items())
+            cases.update((i, (t, zone, months.index(key))) for i, (t, zone, _) in batch.items())
             continue
         errors = []
         for fmt in ("zip", "geojson"):
@@ -170,7 +209,7 @@ def official(end, fetch=download, seen=None):
                     raise ValueError("Insufficient monthly coverage")
                 if cases.keys() & batch.keys():
                     raise ValueError("Duplicate case across months")
-                cases.update((i, (t, cell, months.index(key))) for i, (t, cell, _) in batch.items())
+                cases.update((i, (t, zone, months.index(key))) for i, (t, zone, _) in batch.items())
                 seen[key] = batch
                 print(key, fmt, len(batch), flush=True)
                 break
@@ -192,7 +231,7 @@ def write_json(path, data):
     os.replace(f.name, path)
 
 
-def refresh(today, fetch=download, out=OUT, status=STATUS):
+def refresh(today, fetch=download, out=OUT, status=STATUS, areas=AREAS):
     old = json.loads(out.read_text())
     goal = target(today)
     if old["months"][-1] >= goal and old.get("source") == "police":
@@ -206,12 +245,13 @@ def refresh(today, fetch=download, out=OUT, status=STATUS):
         if end < old["months"][-1] or (end == old["months"][-1] and old.get("source") == "police"):
             break
         try:
-            d = official(end, fetch, seen)
+            d, spread = official(end, fetch, seen)
         except (RuntimeError, ValueError) as err:
             print("Skipped", end, err, flush=True)
             continue
         if d["months"][-1] < old["months"][-1]:
             raise ValueError("Refusing to overwrite newer data")
+        write_json(areas, spread)
         write_json(out, d)
         state = "current" if end == goal else "delayed"
         break
@@ -230,16 +270,17 @@ if __name__ == "__main__":
     if args.archive:
         response = requests.get(ARCHIVE, timeout=60)
         response.raise_for_status()
-        d = grouped_archive(response.content)
+        d, spread = grouped_archive(response.content)
         if OUT.exists() and (json.loads(OUT.read_text())["months"][-1] > d["months"][-1] or json.loads(OUT.read_text()).get("source") == "police"):
             raise ValueError("Refusing rollback")
+        write_json(AREAS, spread)
         write_json(OUT, d)
     elif args.old_csv:
         raw = args.old_csv.read_bytes()
         if hashlib.sha256(raw).hexdigest() != SNAPSHOT:
             raise ValueError("Wrong 2023 CSV")
         months = window("202312")
-        write_json(Path("data/archive-2023.json"), detailed(select(csv_rows(raw), months), months, "archive-2023"))
+        write_json(Path("data/archive-2023.json"), detailed(select(csv_rows(raw), months), months, "archive-2023")[1])
     else:
         fetch = download if not args.directory else lambda k, fmt: (args.directory / (k + "." + fmt)).read_bytes()
         refresh(dt.datetime.now(dt.timezone.utc).date(), fetch)

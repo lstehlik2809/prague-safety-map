@@ -49,8 +49,9 @@ import {
   late,
   sum,
   valid,
+  ranked,
 } from "./stats.js";
-import backup from "../data/reports.json" with { type: "json" };
+import backup from "../data/areas.json" with { type: "json" };
 import archive from "../data/archive-2023.json" with { type: "json" };
 let latest = backup,
   archiveMode = false;
@@ -89,6 +90,7 @@ const lastAlert = new Map();
 let summary = stats(data),
   layer,
   focus,
+  hexes,
   zoomed = false,
   request = 0,
   accuracy;
@@ -156,9 +158,8 @@ const icons = () =>
     : [Car, Wallet, Bike, CarFront, HeartPulse, ShieldAlert];
 const levels = () =>
   cs
-    ? ["Nižší", "Průměrná", "Zvýšená", "Vysoká"]
-    : ["Lower", "Average", "Elevated", "High"];
-const colors = ["#239b82", "#e9ac28", "#f17d36", "#d94b49"];
+    ? ["Nižší počet", "Střední počet", "Vyšší počet", "Vysoký počet"]
+    : ["Lower count", "Medium count", "Higher count", "High count"];
 const locale = () => (cs ? "cs-CZ" : "en-GB");
 const fmt = (n) => n.toLocaleString(locale(), { maximumFractionDigits: 1 });
 const date = (v, month = "short", year = "numeric") =>
@@ -222,7 +223,7 @@ const map = L.map("map", {
     [50.3, 14.95],
   ],
   attributionControl: false,
-}).setView(point, innerWidth < 720 ? 13.5 : 13.75);
+}).setView(point, innerWidth < 720 ? 12.75 : 13.25);
 L.control.attribution({ prefix: false }).addTo(map);
 const markers = L.layerGroup().addTo(map);
 function tiles() {
@@ -245,37 +246,42 @@ function tiles() {
       );
   });
 }
+// Each area is a hexagon, so colour the whole hexagon rather than a point in it.
+function paint() {
+  if (hexes) hexes.remove();
+  hexes = L.layerGroup().addTo(map);
+  for (const [id, cell] of Object.entries(cells))
+    L.polygon(cell[4], {
+      className: "cell l" + summary.values[id].level,
+      weight: 1,
+      interactive: false,
+    }).addTo(hexes);
+}
 function mark() {
   markers.clearLayers();
-  const z = map.getZoom(),
-    bounds = map.getBounds().pad(0.15);
+  if (map.getZoom() < 12.5) return;
+  const bounds = map.getBounds().pad(0.1);
   for (const [id, [y, x]] of Object.entries(cells)) {
     const { total, level } = summary.values[id];
-    if (!bounds.contains([y, x]) || id === active || !total) continue;
-    const size = Math.round(
-      (15 + level * 5) * Math.min(1.35, 2 ** ((z - 13) * 0.75)),
-    );
-    const label = nearest(y, x) + " · " + total;
-    const m = L.marker([y, x], {
+    if (!total || id === active || !bounds.contains([y, x])) continue;
+    L.marker([y, x], {
+      interactive: false,
       keyboard: false,
       icon: L.divIcon({
-        className: "spot l" + level,
-        iconSize: [size, size],
-        html: "<b>" + (size >= 24 ? total : "") + "</b>",
+        className: "count l" + level,
+        iconSize: [44, 20],
+        html: fmt(total),
       }),
-      title: label,
     }).addTo(markers);
-    m.on("click", () => select([y, x], nearest(y, x), true));
   }
 }
 function pin() {
   if (focus) focus.remove();
   focus = L.layerGroup().addTo(map);
   L.polygon(cells[active][4], {
-    color: dark ? "#63e1d3" : "#006e65",
-    weight: 2.5,
-    dashArray: "6 5",
-    fillOpacity: 0.11,
+    className: "selected",
+    weight: 3,
+    fill: false,
     interactive: false,
   }).addTo(focus);
   L.marker(point, {
@@ -284,9 +290,9 @@ function pin() {
     zIndexOffset: 1000,
     icon: L.divIcon({
       className: "pin",
-      iconSize: [48, 56],
-      iconAnchor: [24, 53],
-      html: '<svg viewBox="0 0 48 56"><path fill="#00766b" stroke="white" stroke-width="3" d="M24 53C19 47 3 34 3 23a21 21 0 0 1 42 0c0 11-16 24-21 30Z"/><circle cx="24" cy="23" r="8" fill="white"/></svg>',
+      iconSize: [30, 36],
+      iconAnchor: [15, 35],
+      html: '<svg viewBox="0 0 30 36"><path d="M15 34C12 29 2 22 2 14a13 13 0 0 1 26 0c0 8-10 15-13 20Z"/><circle cx="15" cy="14" r="4.5"/></svg>',
     }),
   }).addTo(focus);
   mark();
@@ -410,21 +416,22 @@ function toolbar() {
   };
 }
 function legend() {
-  const c = summary.cuts;
-  const ranges = [
-    "0–" + (c[0] - 1),
-    c[0] + "–" + (c[1] - 1),
-    c[1] + "–" + (c[2] - 1),
-    c[2] + "+",
-  ];
+  const from = [0, ...summary.cuts];
+  const classes = from
+    .map((low, i) => [i, low, (from[i + 1] ?? Infinity) - 1])
+    .filter(([, low, high]) => high >= low);
   $(".legend").innerHTML =
     "<b>" +
-    tr("Reports per area", "Případy v oblasti") +
+    tr("Records per area", "Záznamy v oblasti") +
+    " · " +
+    period +
+    " " +
+    (cs ? (period === 3 ? "měsíce" : "měsíců") : "months") +
     "</b><div>" +
-    ranges
+    classes
       .map(
-        (v, i) =>
-          `<span><i style="background:${colors[i]}"></i>${v.replace(/^(\d+)–\1$/, "$1")}</span>`,
+        ([i, low, high]) =>
+          `<span class="l${i}"><i></i>${fmt(low)}${high === Infinity ? "+" : "–" + fmt(high)}</span>`,
       )
       .join("") +
     "</div>";
@@ -433,49 +440,41 @@ function legend() {
     btn("minus", icon(Minus, 21), tr("Zoom out", "Oddálit"));
 }
 function panel() {
-  const { total, level, counts, monthly } = summary.values[active],
-    avg = summary.average;
-  const ratio = avg ? total / avg : 0;
-  const desc =
-    ratio >= 1.05
-      ? fmt(ratio) + "× " + tr("the Prague average", "pražský průměr")
-      : ratio < 0.95
-        ? fmt((1 - ratio) * 100) +
-          " % " +
-          tr("below Prague average", "pod průměrem Prahy")
-        : tr("Near Prague average", "Blízko průměru Prahy");
+  const { total, level, counts, monthly, rank } = summary.values[active],
+    few = total < 5;
+  const desc = few
+    ? tr("Too few records to compare", "Na srovnání je záznamů málo")
+    : tr(
+        `More than in ${rank}% of Prague areas`,
+        `Víc než v ${rank} % pražských oblastí`,
+      );
   const indices = counts.map((_, i) => i).sort((a, b) => counts[b] - counts[a]);
+  const top = Math.max(5, ...monthly);
   const series = monthly
-    .map((n, i) => {
-      const m = data.months[i + 12 - period],
-        title = date(m, "long") + " · " + n;
-      return `<button class="col" data-action="bar:${i}" aria-label="${title}" title="${title}"><div><i style="height:${(n / Math.max(1, ...monthly)) * 100}%"></i></div><span>${date(m, "short", false).replace(".", "")}</span></button>`;
-    })
+    .map(
+      (n, i) =>
+        `<div class="col"><div><b>${fmt(n)}</b><i style="height:calc((100% - 20px) * ${n / top})"></i></div><span>${date(data.months[i + 12 - period], "short", false).replace(".", "")}</span></div>`,
+    )
     .join("");
   $("aside").innerHTML = `
  <div class="sheet">${btn("expand", icon(zoomed ? ChevronDown : ChevronUp), tr("Toggle details", "Přepnout podrobnosti"))}</div>
  <div class="kicker">${icon(MapPin, 16)}${accuracy != null ? tr("Your location", "Vaše poloha") + " ±" + Math.round(accuracy) + " m" : tr("Selected area", "Vybraná oblast")}</div>
- <h1>${escape(name)}</h1>
- <div class="meta">${cells[active][2]}<em>·</em>${tr("Prague", "Praha")}, ${tr("Czechia", "Česko")}</div>
+ <div class="plate"><h1>${escape(name)}</h1><span>${cells[active][2] === name ? tr("Prague", "Praha") : cells[active][2]}</span></div>
  ${btn("period", icon(CalendarDays, 17) + range() + icon(ChevronDown, 16), tr("Reporting period", "Období"), "period")}
  ${btn(archiveMode ? "latest" : "about", icon(Info, 15) + coverage(), coverage(), "coverage")}
  <section class="summary">
- <div class="row"><h2>${filter < 0 ? tr("Police records", "Policejní záznamy") : labels()[filter]}</h2><span class="badge l${level}"><i></i>${levels()[level]}</span></div>
+ <div class="row"><h2>${filter < 0 ? tr("Police records", "Policejní záznamy") : labels()[filter]}</h2>${few ? "" : `<span class="badge l${level}"><i></i>${levels()[level]}</span>`}</div>
  <div class="number">${fmt(total)}<span>${desc}</span></div>
- <div class="track"><div style="width:${(100 * total) / Math.max(1, total, avg)}%"></div><i style="left:${(100 * avg) / Math.max(1, total, avg)}%"></i></div>
- <div class="hint">${tr("Prague average", "Průměr Prahy")} · ${fmt(avg)} ${tr("per area", "na oblast")}${btn("about", icon(Info, 15), tr("Method", "Metodika"))}</div>
+ ${few ? "" : `<div class="track"><i style="left:${rank}%"></i></div><div class="ends"><span>${tr("fewest", "nejméně")}</span><span>${tr("typical area", "typická oblast")} · ${fmt(summary.typical)}</span><span>${tr("most", "nejvíce")}</span></div>`}
+ ${ranked(active) ? "" : `<p class="hint">${tr("On the city limits. Only the Prague part is counted.", "Oblast na hranici města. Počítáme jen pražskou část.")}</p>`}
  </section>
  <section class="breakdown"><div class="row"><h2>${tr("By category", "Podle kategorie")}</h2>${filter < 0 ? icon(SlidersHorizontal, 17) : btn("cat:-1", tr("Show all", "Zobrazit vše"), all(), "link")}</div>
- ${indices.map((i) => btn("cat:" + i, icon(icons()[i], 19) + "<span>" + labels()[i] + '</span><div><i style="width:' + (100 * counts[i]) / Math.max(1, ...counts) + '%"></i></div><b>' + counts[i] + "</b>", labels()[i] + " · " + counts[i], "item " + (filter === i ? "chosen" : ""))).join("")}
+ ${indices.map((i) => btn("cat:" + i, icon(icons()[i], 19) + "<span>" + labels()[i] + '</span><div><i style="width:' + (100 * counts[i]) / Math.max(5, ...counts) + '%"></i></div><b>' + counts[i] + "</b>", labels()[i] + " · " + counts[i], "item " + (filter === i ? "chosen" : ""))).join("")}
+ ${grouped(data) ? textButton("archive", CalendarDays, tr("Cars, bikes and robberies in 2023", "Auta, kola a loupeže v roce 2023"), "link more") : ""}
  </section>
- <section class="trend"><div class="row"><h2>${tr("Monthly reports", "Případy po měsících")}</h2><small id="month"></small></div><div class="bars">${series}</div></section>
- <p class="note">${stale() ? tr("Historical data. ", "Historická data. ") : ""}${tr("Counts reflect police reports. Individual risk also depends on how many people, bikes or vehicles are here.", "Počty vycházejí z policejní evidence. Osobní riziko závisí i na počtu lidí, kol a vozidel v místě.")}</p>
+ <section class="trend"><div class="row"><h2>${tr("Records by month", "Záznamy po měsících")}</h2></div><div class="bars">${series}</div></section>
+ <p class="note">${stale() && !archiveMode ? tr("Historical data. ", "Historická data. ") : ""}${tr("Counts are estimates from anonymised police zones. Busy places have more records because more people pass through, so this is not your personal risk.", "Počty jsou odhad z anonymizovaných policejních zón. Rušná místa mají víc záznamů i proto, že jimi projde víc lidí. Neříkají tedy, jaké riziko hrozí vám.")}</p>
  <footer>${textButton("about", Info, tr("Czech Police · Methodology", "Policie ČR · Metodika"))}${btn("agent", "MCP", "MCP")}</footer>`;
-  $("aside")
-    .querySelectorAll(".col")
-    .forEach((el) => {
-      el.onfocus = el.onmouseenter = () => ($("#month").textContent = el.title);
-    });
 }
 function render() {
   document.documentElement.lang = cs ? "cs" : "en";
@@ -485,6 +484,7 @@ function render() {
   toolbar();
   legend();
   panel();
+  paint();
   pin();
 }
 const modal = $("dialog");
@@ -516,6 +516,11 @@ function stop() {
   tracking = false;
   lastZone = "";
 }
+const busy = () =>
+  tr(
+    "Among the 5% of areas with the most records.",
+    "Patří mezi 5 % oblastí s nejvíce záznamy.",
+  );
 function locate(follow) {
   if (!native && !navigator.geolocation)
     return toast(
@@ -573,7 +578,7 @@ function locate(follow) {
     if (
       moved &&
       v.level === 3 &&
-      cells[id][3] >= 0.95 &&
+      ranked(id) &&
       Date.now() - (lastAlert.get(id + alertFilter) || 0) > 600000
     ) {
       lastAlert.set(id + alertFilter, Date.now());
@@ -586,13 +591,21 @@ function locate(follow) {
           " (" +
           range() +
           "). " +
+          busy() +
+          " " +
           actions()[alertFilter],
         true,
       );
       if (native)
         notify(
           labels()[alertFilter] + " · " + name,
-          v.total + " (" + range() + "). " + actions()[alertFilter],
+          v.total +
+            " (" +
+            range() +
+            "). " +
+            busy() +
+            " " +
+            actions()[alertFilter],
         ).catch(() =>
           toast(tr("Notification failed", "Oznámení se nezdařilo")),
         );
@@ -652,7 +665,7 @@ function alerts() {
   }
   show(
     tr("Area alerts", "Upozornění"),
-    `<p>${tr("Choose a category. Your phone will show an alert when you enter an area with at least five reports and five times the city average.", "Zvolte kategorii. Telefon vás upozorní při vstupu do oblasti s alespoň pěti případy a pětinásobkem průměru Prahy.")}</p>
+    `<p>${tr("Choose a category. Your phone will let you know when you enter one of the 5% of areas with the most records. These are usually busy places in the centre.", "Zvolte kategorii. Telefon vás upozorní, když vstoupíte do některé z 5 % oblastí s nejvíce záznamy. Většinou jde o rušná místa v centru.")}</p>
  <p><b>${native ? tr("Background tracking continues with the screen locked. Allow precise location and notifications. It uses battery and may stop if you close the app or the system suspends it.", "Sledování běží i se zamčenou obrazovkou. Povolte přesnou polohu a oznámení. Sledování spotřebovává baterii a při ukončení aplikace nebo zásahu systému se může zastavit.") : tr("Web alerts work while this map is visible. For background alerts use the native app.", "Na webu fungují upozornění při zobrazené mapě. Pro sledování na pozadí použijte nativní aplikaci.")}</b></p>
  ${native ? "" : '<p><a href="https://github.com/lstehlik2809/prague-safety-map/releases" target="_blank" rel="noopener">' + tr("Mobile downloads", "Stažení mobilní aplikace") + "</a></p>"}
  <strong>${range()}</strong><p>${tr("This uses historical reports. It cannot detect live threats. Tracking stops if you select a different place, category or period. ", "Využívá historické záznamy. Nezjistí aktuální hrozbu. Výběr jiného místa, kategorie nebo období sledování ukončí. ")}</p>
@@ -710,8 +723,9 @@ function about() {
  <p>${tr("Each report is counted once, at the place of the offence. If categories overlap, priority follows the order below. Assault means intentional bodily harm.", "Každý skutek počítáme jednou v místě spáchání. Při souběhu kategorií rozhoduje následující pořadí. Ublížením na zdraví se myslí úmyslné ublížení.")}</p>`
  }
  <p>${labels().join(" · ")}</p><h3>${tr("How areas compare", "Jak porovnáváme oblasti")}</h3>
- <p>${tr("The dashed hexagon is the selected area. Its label uses a nearby place and the district at its centre. We average counts across", "Přerušovaná čára vymezuje oblast. Název je podle blízkého místa a městské části ve středu oblasti. Průměr počítáme z")} ${summary.areas} ${tr("similar H3 cells at least 95% inside Prague, including zero counts. Border counts may be lower. Dots show nonzero counts.", "podobně velkých buněk H3, které leží alespoň z 95 % v Praze, včetně nul. Na hranicích mohou být počty nižší. Body ukazují nenulové hodnoty.")}</p>
- <p>${tr("Colour thresholds start at 1×, 2× and 5× the average, with floors of 1, 2 and 5 reports. Busy areas may have more reports because there are more people and vehicles. These counts cannot estimate personal odds.", "Barevné hranice začínají na 1×, 2× a 5× průměru, minimálně na 1, 2 a 5 případech. Na rušných místech může být více případů kvůli počtu lidí a aut. Osobní pravděpodobnost z počtů nelze odhadnout.")}</p>
+ <p>${tr("Police publish each record at the centre of a zone, not at its address. Prague has about 1,800 zones. We spread each zone's records over the hexagons it covers by area. The result is an estimate for a neighbourhood, not for a street, and rounded numbers may not add up.", "Policie neuvádí adresu, ale střed zóny, do které případ spadá. Praha má asi 1 800 zón. Záznamy každé zóny rozpočítáváme podle plochy mezi šestiúhelníky, které pokrývá. Výsledek je odhad pro okolí, ne pro konkrétní ulici, a zaokrouhlená čísla nemusí přesně sedět do součtu.")}</p>
+ <p>${tr("We rank", "Pořadí počítáme mezi")} ${summary.areas} ${tr("equally large areas that lie in Prague. The shade changes at the median, the top 20% and the top 5%. Areas with fewer than five records are not ranked.", "stejně velkými oblastmi na území Prahy. Odstín se mění na mediánu a u 20 % a 5 % oblastí s nejvíce záznamy. Oblasti s méně než pěti záznamy do pořadí neřadíme.")}</p>
+ <p>${tr("Darker does not mean more dangerous. Busy places have more records because more people and vehicles are there. We do not have visitor numbers, so personal risk cannot be calculated.", "Tmavší neznamená nebezpečnější. Na rušných místech je víc záznamů i proto, že je tam víc lidí a aut. Počty návštěvníků nemáme, takže osobní riziko spočítat nejde.")}</p>
  <p>${tr("Daily checks for monthly updates retain the last complete year of data if the source is offline. GPS coordinates are processed locally. OpenStreetMap receives map tile requests for the area you view.", "Každodenní kontrola měsíčních dat při výpadku zdroje zachová posledních 12 úplných měsíců. GPS zpracovává zařízení. OpenStreetMap dostává požadavky na dlaždice zobrazené oblasti.")}</p>
  <p><a target="_blank" rel="noopener" href="https://github.com/lstehlik2809/prague-safety-map/actions/workflows/data.yml">${tr("Update history", "Historie aktualizací")}</a></p>
  ${!archiveMode ? textButton("archive", CalendarDays, tr("Detailed archive · 2023", "Podrobný archiv · 2023"), "wide") : ""}
@@ -737,7 +751,7 @@ document.addEventListener("click", (e) => {
   if (!button) return;
   const [a, k] = button.dataset.action.split(":"),
     i = Number(k);
-  if (!["bar", "copy", "prompt"].includes(a)) modal.close();
+  if (!["copy", "prompt"].includes(a)) modal.close();
   switch (a) {
     case "theme":
       dark = !dark;
@@ -838,9 +852,6 @@ document.addEventListener("click", (e) => {
       filter = filter === i ? -1 : i;
       render();
       break;
-    case "bar":
-      $("#month").textContent = button.title;
-      break;
     case "locate":
       locate(false);
       break;
@@ -874,7 +885,7 @@ function accept(d) {
   )
     return;
   latest = d;
-  save("latestReports", JSON.stringify(d));
+  save("latestAreas", JSON.stringify(d));
   if (archiveMode) return;
   if (grouped(d) !== grouped(data)) {
     stop();
@@ -892,14 +903,14 @@ function accept(d) {
   render();
 }
 try {
-  accept(JSON.parse(get("latestReports")));
+  accept(JSON.parse(get("latestAreas")));
 } catch {}
 let lastCheck = 0;
 function refresh() {
   if (Date.now() - lastCheck < 900000) return;
   lastCheck = Date.now();
   fetch(
-    "https://raw.githubusercontent.com/lstehlik2809/prague-safety-map/main/data/reports.json",
+    "https://raw.githubusercontent.com/lstehlik2809/prague-safety-map/main/data/areas.json",
     { referrerPolicy: "no-referrer" },
   )
     .then((r) => r.json())

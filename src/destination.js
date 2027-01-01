@@ -81,15 +81,7 @@ export function destination(args, d, report) {
     { latitude, longitude, category: categories[activity] },
     d,
   );
-  if (result.status === "unavailable") {
-    return {
-      ...result,
-      activity,
-      matchedPlace: name,
-      approximate: true,
-      contextOnly: report({ latitude, longitude, category: "all" }, d),
-    };
-  }
+  // The report sets its own status when it has to use the archive or has no data.
   return {
     status: "matched",
     matchedPlace: name,

@@ -10,38 +10,45 @@ import {
   keys,
   grouped,
   late,
+  ranked,
 } from "./stats.js";
-import backup from "../data/reports.json" with { type: "json" };
+import areas from "../data/areas.json" with { type: "json" };
+import whole from "../data/reports.json" with { type: "json" };
+import archive from "../data/archive-2023.json" with { type: "json" };
 const source =
-  "https://raw.githubusercontent.com/lstehlik2809/prague-safety-map/main/data/reports.json";
+  "https://raw.githubusercontent.com/lstehlik2809/prague-safety-map/main/data/";
 import initialStatus from "../data/status.json" with { type: "json" };
-let fetched = false;
-let cached,
-  until = 0;
-async function reports() {
-  if (until > Date.now()) return cached;
-  fetched = false;
+const series = {
+  "areas.json": { data: areas, until: 0, origin: "embedded" },
+  // Whole records at zone centres. Clients up to version 1.1 still read these.
+  "reports.json": { data: whole, until: 0, origin: "embedded" },
+};
+async function reports(file = "areas.json") {
+  const s = series[file];
+  if (s.until > Date.now()) return s.data;
+  let fetched = false;
   try {
-    const r = await fetch(source, {
+    const r = await fetch(source + file, {
       signal: AbortSignal.timeout(4000),
       cf: { cacheTtl: 300 },
     });
     if (r.ok) {
       const d = await r.json();
-      if (valid(d) && d.months[11] >= (cached || backup).months[11]) {
-        cached = d;
+      if (valid(d) && d.months[11] >= s.data.months[11]) {
+        s.data = d;
+        s.origin = "github";
         fetched = true;
       }
     }
   } catch {}
-  cached ||= backup;
-  until = Date.now() + (fetched ? 300000 : 60000);
-  return cached;
+  if (!fetched && s.origin === "github") s.origin = "cache";
+  s.until = Date.now() + (fetched ? 300000 : 60000);
+  return s.data;
 }
 const tool = {
   name: "area_report",
   description:
-    "Look up historical Czech Police report counts around a Prague destination. Get consent before sharing coordinates. Never infer personal odds. No automatic location access. Check category availability. If unavailable, never substitute a broader class for a specific crime.",
+    "Look up historical Czech Police report counts around a Prague destination. Get consent before sharing coordinates. Never infer personal odds. No automatic location access. Specific crimes missing from the current series come from the 2023 archive with status archive. Always state that year. Never substitute a broader class for a specific crime.",
   annotations: {
     readOnlyHint: true,
     destructiveHint: false,
@@ -72,7 +79,17 @@ export function report(
     idx < 0 &&
     category !== "all" &&
     [...categories, ...groups].includes(category)
-  )
+  ) {
+    if (categories.includes(category))
+      return {
+        status: "archive",
+        requestedCategory: category,
+        ...report({ latitude, longitude, category, months }, archive),
+        alert: false,
+        currentlyAvailable: keys(d),
+        interpretation:
+          "The current series has no breakdown for this category. These are 2023 archive counts for the same area. State the year and do not present them as current or as a warning.",
+      };
     return {
       status: "unavailable",
       requestedCategory: category,
@@ -80,35 +97,41 @@ export function report(
       period: d.months.slice(-months),
       alert: false,
       interpretation:
-        "No current breakdown for this category. Say this explicitly. General theft counts cannot be interpreted as car or bike theft.",
+        "No current breakdown for this category. Say this explicitly. Never substitute other classes.",
     };
+  }
   if ((idx < 0 && category !== "all") || ![3, 6, 12].includes(months))
     throw Error("Unknown category or reporting period");
-  const { values, average, areas } = stats(d, months, idx);
-  const { total, monthly, counts, level } = values[id];
+  const { values, average, typical, areas } = stats(d, months, idx);
+  const { total, monthly, counts, level, rank } = values[id];
   return {
     near: nearest(latitude, longitude),
     districtAtCellCentre: cells[id][2],
     h3: id,
-    edge: cells[id][3] < 0.95,
+    edge: !ranked(id),
     period: d.months.slice(-months),
     category,
     total,
     monthly,
     allCategories: Object.fromEntries(keys(d).map((k, i) => [k, counts[i]])),
+    moreThanPercentOfAreas: total < 5 ? null : rank,
+    typicalArea: typical,
     cityMean: +average.toFixed(2),
     referenceAreas: areas,
     level: ["lower", "average", "elevated", "high"][level],
-    alert: level === 3 && cells[id][3] >= 0.95,
+    alert: level === 3 && ranked(id),
     delayed: late(d),
     breakdown: grouped(d)
       ? "broad classes, no subtype counts"
       : "six selected subtypes",
-    source: grouped(d)
-      ? "Policie ČR via Praha pod lupou · https://github.com/Nojmi/praha-pod-lupou/tree/ab1adb19065a87c93bde70c640ea41de7b30b7f3/data"
-      : "Policie ČR · https://kriminalita.policie.gov.cz/",
+    source:
+      d.source === "archive-2023"
+        ? "Policie ČR, 2023 · https://github.com/ondrejsvorc/UJEP"
+        : grouped(d)
+          ? "Policie ČR via Praha pod lupou · https://github.com/Nojmi/praha-pod-lupou/tree/ab1adb19065a87c93bde70c640ea41de7b30b7f3/data"
+          : "Policie ČR · https://kriminalita.policie.gov.cz/",
     interpretation:
-      "Historical reports at anonymized locations, not live risk or personal odds. Compare similar areas. Boundary counts can be low. Alerts require at least 5 reports and 5 times the mean.",
+      "Historical reports at anonymized locations, not live risk or personal odds. Counts are estimates: police publish records by zone and we spread each zone over the hexagons it covers. Busy areas have more records because more people are there. Use moreThanPercentOfAreas for comparison. It is null below 5 records, too few to rank. Alerts mark the top 5% of areas with at least 5 records, not danger.",
   };
 }
 const headers = {
@@ -147,7 +170,7 @@ export async function handle(request, assets = {}) {
     if (!("id" in input)) return new Response(null, { status: 202, headers });
     id = input.id;
     const { params, method } = input;
-    const serverInfo = { name: "prague-safety-map", version: "1.1.0" },
+    const serverInfo = { name: "prague-safety-map", version: "1.2.0" },
       capabilities = { tools: {} };
     if (method === "server/discover")
       return send({
@@ -210,7 +233,7 @@ export async function handle(request, assets = {}) {
     const d = await reports();
     let status = initialStatus;
     try {
-      const r = await fetch(source.replace("reports.json", "status.json"), {
+      const r = await fetch(source + "status.json", {
         signal: AbortSignal.timeout(4500),
         cf: { cacheTtl: 300 },
       });
@@ -227,7 +250,7 @@ export async function handle(request, assets = {}) {
         source: d.source,
         categories: keys(d),
         delayed: late(d),
-        origin: fetched ? "github" : d === backup ? "embedded" : "cache",
+        origin: series["areas.json"].origin,
         target: status.through === d.months[11] ? status.target : null,
         checked: status.through === d.months[11] ? status.checked : null,
       },
@@ -235,7 +258,7 @@ export async function handle(request, assets = {}) {
     );
   }
   if (path === "/api/reports")
-    return Response.json(await reports(), {
+    return Response.json(await reports("reports.json"), {
       headers: { ...headers, "Cache-Control": "public,max-age=300" },
     });
   const asset = assets[path === "/" ? "/index.html" : path];

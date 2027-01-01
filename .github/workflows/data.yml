@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['scripts/refresh.py', 'scripts/test_refresh.py', '.github/workflows/data.yml']
+    paths: ['scripts/refresh.py', 'data/zones.json', 'scripts/test_refresh.py', '.github/workflows/data.yml']
   schedule:
     - cron: '17 4 * * *'
 permissions:
@@ -31,7 +31,7 @@ jobs:
         run: |
           if [ "$(jq -r .source data/reports.json)" = police-archive-2026 ]; then
             python scripts/refresh.py --archive
-            git diff --exit-code --stat -- data/reports.json
+            git diff --exit-code --stat -- data/reports.json data/areas.json
           fi
       - name: Refresh the rolling year from Czech Police
         run: |
@@ -41,9 +41,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- data/reports.json data/status.json
+          git add -- data/reports.json data/areas.json data/status.json
           if ! git diff --cached --quiet; then
-            git commit -m "Check Prague police exports through $(jq -r .target data/status.json) · $(jq -r .state data/status.json)" -- data/reports.json data/status.json
+            git commit -m "Check Prague police exports through $(jq -r .target data/status.json) · $(jq -r .state data/status.json)" -- data/reports.json data/areas.json data/status.json
             git push origin HEAD:main
           fi
       - name: Confirm the public API serves the published series

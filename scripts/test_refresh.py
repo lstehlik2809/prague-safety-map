@@ -6,11 +6,11 @@ import tempfile
 import unittest
 import zipfile
 
-from refresh import GEO, TYPES, refresh, target, window, grouped_archive
+from refresh import TYPES, ZONES, check_zones, series, refresh, target, window, grouped_archive
 
 
 def fixture(key, fmt):
-    points = [v[:2] for v in GEO["cells"].values() if v[3] >= .99][:180]
+    points = [(z[1], z[0]) for z in ZONES[::9]][:180]
     if fmt == "zip":
         raw = io.BytesIO()
         with zipfile.ZipFile(raw, "w") as z:
@@ -33,11 +33,11 @@ class RefreshTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.out, self.status = [Path(folder.name) / x for x in ("reports", "status")]
+        self.out, self.status, self.areas = [Path(folder.name) / x for x in ("reports", "status", "areas")]
         self.out.write_text(json.dumps(dict(months=window("202609"), source="police-archive-2026")))
 
     def publish(self, fetch, date=dt.date(2027, 1, 1)):
-        refresh(date, fetch, self.out, self.status)
+        refresh(date, fetch, self.out, self.status, self.areas)
         return json.loads(self.status.read_text())
 
     def test_calendar(self):
@@ -53,8 +53,23 @@ class RefreshTest(unittest.TestCase):
         d = json.loads(self.out.read_text())
         self.assertEqual(d["months"], window("202611"))
         self.assertEqual(sum(sum(map(sum, row)) for row in d["counts"].values()), 180 * 12)
+        spread = json.loads(self.areas.read_text())
+        self.assertEqual(spread["months"], d["months"])
+        self.assertGreater(len(spread["counts"]), len(d["counts"]))
         self.publish(lambda *_: self.fail("unexpected download"))
         self.assertEqual(self.publish(fetch, dt.date(2027, 2, 2))["through"], "202612")
+
+    def test_spreading_keeps_the_total(self):
+        zones = {i: [[3] * 12 for _ in TYPES] for i in range(0, len(ZONES), 2)}
+        whole, spread = series(zones, window("202609"), TYPES, "test")
+        total = lambda d: sum(sum(map(sum, rows)) for rows in d["counts"].values())
+        self.assertAlmostEqual(total(spread) / total(whole), 1, places=3)
+
+    def test_new_zoning_is_rejected(self):
+        same = {(x, y): i for i, (x, y, _) in enumerate(ZONES)}
+        check_zones(same)
+        with self.assertRaises(ValueError):
+            check_zones({(x + .002, y): i for (x, y), i in same.items()})
 
     def test_gap_cannot_overwrite(self):
         old = self.out.read_bytes()

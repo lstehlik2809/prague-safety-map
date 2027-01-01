@@ -9,8 +9,10 @@ const assets = [
   "icon-192.png",
   "icon-512.png",
   "app.webmanifest",
-  "font.woff2",
-  "ext.woff2",
+  "text.woff2",
+  "text-ext.woff2",
+  "display.woff2",
+  "display-ext.woff2",
 ].map((path) => new URL(path, root).href);
 self.addEventListener("install", (event) =>
   event.waitUntil(

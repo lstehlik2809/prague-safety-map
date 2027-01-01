@@ -76,33 +76,46 @@ export function nearest(lat, lon) {
   }
   return best;
 }
+// Records are spread over police zones, so sums are fractions until displayed.
+const below = (sorted, n) => sorted.filter((v) => v < n).length;
 export function stats(data, period = 12, filter = -1) {
   const values = {},
     blank = keys(data).map(() => Array(12).fill(0));
   for (const id of ids) {
     const rows = data.counts[id] || blank,
-      counts = rows.map((row) => sum(row.slice(-period)));
+      raw = rows.map((row) => sum(row.slice(-period)));
     values[id] = {
-      counts,
-      total: filter < 0 ? sum(counts) : counts[filter],
+      counts: raw.map(Math.round),
+      total: Math.round(filter < 0 ? sum(raw) : raw[filter]),
       monthly: rows[0]
         .map((_, i) =>
-          filter < 0 ? sum(rows.map((r) => r[i])) : rows[filter][i],
+          Math.round(filter < 0 ? sum(rows.map((r) => r[i])) : rows[filter][i]),
         )
         .slice(-period),
     };
   }
-  const average =
-    sum(reference.map((id) => values[id].total)) / reference.length;
+  const sorted = reference.map((id) => values[id].total).sort((a, b) => a - b),
+    at = (q) => sorted[Math.floor(q * sorted.length)];
+  // Median, top 20% and top 5%. The upper two need at least five records, as
+  // one or two more would otherwise move a rare category by a whole class.
   const cuts = [
-    Math.max(1, Math.ceil(average)),
-    Math.max(2, Math.ceil(2 * average)),
-    Math.max(5, Math.ceil(5 * average)),
+    Math.max(2, at(0.5)),
+    Math.max(5, at(0.8)),
+    Math.max(5, at(0.95)),
   ];
-  for (const v of Object.values(values))
+  for (const v of Object.values(values)) {
     v.level = cuts.filter((n) => v.total >= n).length;
-  return { values, average, cuts, areas: reference.length };
+    v.rank = Math.floor((100 * below(sorted, v.total)) / sorted.length);
+  }
+  return {
+    values,
+    average: sum(sorted) / sorted.length,
+    typical: at(0.5),
+    cuts,
+    areas: sorted.length,
+  };
 }
+export const ranked = (id) => cells[id][3] >= 0.95;
 export function valid(d) {
   return (
     Array.isArray(d?.types) &&
@@ -126,7 +139,7 @@ export function valid(d) {
           (t) =>
             Array.isArray(t) &&
             t.length === 12 &&
-            t.every((n) => Number.isSafeInteger(n) && n >= 0 && n < 50000),
+            t.every((n) => Number.isFinite(n) && n >= 0 && n < 50000),
         ),
     )
   );
