@@ -1,3 +1,4 @@
+import { monthlyExport } from "./export.js";
 import { destinationTool, destination } from "./destination.js";
 import { stats, lookup, nearest, cells, valid, categories } from "./stats.js";
 import backup from "../data/reports.json" with { type: "json" };
@@ -83,6 +84,8 @@ const headers = {
 };
 export async function handle(request, assets = {}) {
   const path = new URL(request.url).pathname;
+  if (request.method === "GET" && path.startsWith("/api/exports/"))
+    return monthlyExport(path.slice(13));
   if (request.method === "OPTIONS")
     return new Response(null, { status: 204, headers });
   if (path === "/mcp" || path === "/api/mcp") {
