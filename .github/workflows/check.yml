@@ -1,0 +1,35 @@
+name: Check mobile and web builds
+on:
+  workflow_dispatch:
+  push:
+    paths: ['src/**','ios/**','android/**','package*.json','.github/workflows/check.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm run build
+      - if: runner.os == 'Linux'
+        run: npm test
+      - if: runner.os == 'Linux'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: runner.os == 'Linux'
+        run: npx cap sync android && cd android && ./gradlew assembleDebug
+      - if: runner.os == 'macOS'
+        run: |
+          npx cap sync ios
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build -quiet

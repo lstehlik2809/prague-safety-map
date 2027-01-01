@@ -1,0 +1,7 @@
+{
+  "appId":"cz.praguesafetymap.mobile",
+  "appName":"Prague Safety Map",
+  "webDir":"dist/client",
+  "android":{"useLegacyBridge":true},
+  "plugins":{"LocalNotifications":{"smallIcon":"ic_tracking","iconColor":"#00766b"}}
+}

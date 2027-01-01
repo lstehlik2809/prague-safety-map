@@ -1,0 +1,102 @@
+import { build } from "esbuild";
+import { mkdir, readFile, writeFile, copyFile } from "node:fs/promises";
+import sharp from "sharp";
+import { createHash } from "node:crypto";
+const files = {};
+await mkdir("dist/client", { recursive: true });
+await mkdir("dist/server", { recursive: true });
+await mkdir("dist/.openai", { recursive: true });
+async function add(name, mime, body, binary = false) {
+  files["/" + name] = [mime, binary ? body.toString("base64") : body, binary];
+  await writeFile("dist/client/" + name, body);
+}
+const script = (
+  await build({
+    entryPoints: ["src/app.js"],
+    bundle: true,
+    format: "iife",
+    minify: true,
+    write: false,
+  })
+).outputFiles[0].text;
+const css =
+  (await readFile("node_modules/leaflet/dist/leaflet.css", "utf8")).replace(
+    /url\(images[^)]*\)/g,
+    "none",
+  ) +
+  "\n" +
+  (await readFile("src/app.css", "utf8"));
+await add("app.js", "application/javascript", script);
+await add("app.css", "text/css", css);
+await add(
+  "index.html",
+  "text/html;charset=utf-8",
+  await readFile("src/index.html", "utf8"),
+);
+const svg = await readFile("src/icon.svg", "utf8");
+await add("icon.svg", "image/svg+xml", svg);
+const icons = [];
+for (const size of [192, 512]) {
+  const name = "icon-" + size + ".png";
+  await add(
+    name,
+    "image/png",
+    await sharp(Buffer.from(svg))
+      .resize(size, size)
+      .flatten({ background: "white" })
+      .png()
+      .toBuffer(),
+    true,
+  );
+  icons.push({ src: "/" + name, sizes: size + "x" + size, type: "image/png" });
+}
+await add(
+  "app.webmanifest",
+  "application/manifest+json",
+  JSON.stringify({
+    name: "Prague Safety Map",
+    short_name: "Prague Safety",
+    start_url: "/",
+    display: "standalone",
+    background_color: "#ffffff",
+    theme_color: "#00766b",
+    icons,
+  }),
+);
+for (const [name, subset] of [
+  ["font", "latin"],
+  ["ext", "latin-ext"],
+])
+  await add(
+    name + ".woff2",
+    "font/woff2",
+    await readFile(
+      "node_modules/@fontsource-variable/inter/files/inter-" +
+        subset +
+        "-wght-normal.woff2",
+    ),
+    true,
+  );
+await add(
+  "sw.js",
+  "application/javascript",
+  (await readFile("src/sw.js", "utf8")).replace(
+    "__VERSION__",
+    createHash("sha256")
+      .update(JSON.stringify(files))
+      .digest("hex")
+      .slice(0, 12),
+  ),
+);
+await build({
+  stdin: {
+    contents: `import {handle} from './src/worker.js';const assets=${JSON.stringify(files)};export default {fetch:r=>handle(r,assets)}`,
+    resolveDir: process.cwd(),
+  },
+  bundle: true,
+  platform: "browser",
+  format: "esm",
+  outfile: "dist/server/index.js",
+  minify: true,
+});
+await copyFile(".openai/hosting.json", "dist/.openai/hosting.json");

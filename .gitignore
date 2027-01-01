@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env*
+.wrangler/
+.cache/
+*.zip
+*.jks
+*.keystore
+__pycache__/
