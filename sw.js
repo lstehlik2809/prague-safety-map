@@ -1,6 +1,6 @@
 const root = new URL("./", self.location.href);
 const prefix = "prague-map:" + root.pathname + ":";
-const version = prefix + "f110196659f5";
+const version = prefix + "735ff017e499";
 const assets = [
   "./",
   "app.js",
