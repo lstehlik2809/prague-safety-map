@@ -1,7 +1,7 @@
 name: Publish signed Android preview
 on:
   push:
-    branches: [downloads/android-preview-1]
+    branches: [downloads/android-preview-2]
 permissions:
   contents: write
 jobs:
@@ -15,7 +15,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.0.0-preview.1 Prague-Safety-Map-1.0-preview.apk prague-safety-plugin.zip SHA256SUMS \
-            --target 5739b995e68c81d27c789655a4569c68097560b4 \
-            --title "Prague Safety Map 1.0 · Android preview and agent plugin" \
+          gh release create v1.1.0-preview.1 Prague-Safety-Map-1.1-preview.apk prague-safety-plugin.zip SHA256SUMS \
+            --target 08f0a22da384be8e4a34775c6c54a16c9536907e \
+            --title "Prague Safety Map 1.1 · Android preview and agent plugin" \
             --prerelease --notes-file README.md
