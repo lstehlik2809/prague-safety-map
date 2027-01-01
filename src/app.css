@@ -156,7 +156,11 @@ main {
   background: #233039;
 }
 .leaflet-tile-pane {
-  filter: saturate(0.77);
+  filter: saturate(0.62) contrast(0.88) brightness(1.065);
+}
+[data-theme="dark"] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) saturate(0.6) contrast(0.82)
+    brightness(0.99);
 }
 .leaflet-control-attribution {
   font-size: 11px;

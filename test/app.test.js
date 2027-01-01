@@ -79,11 +79,51 @@ test("English map, language, category, theme, zoom, search and location states",
       },
     },
   });
+  w.onwheel = null;
+  w.ontouchstart = null;
+  w.L_DISABLE_3D = true;
   w.eval(read("app.js"));
   assert.equal(d.documentElement.lang, "en");
   assert.equal(d.documentElement.dataset.theme, "light");
   assert.equal($("h1").textContent, "Vinohrady");
   assert.ok($(".spot"));
+  // Exercise Leaflet's actual mouse and two-touch handlers in a simulated DOM.
+  const markers = () => d.querySelectorAll(".spot").length;
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 450));
+  const initial = markers();
+  b.dispatchEvent(
+    new w.WheelEvent("wheel", {
+      clientX: 450,
+      clientY: 390,
+      deltaY: -160,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+  await pause();
+  const afterWheel = markers();
+  assert.ok(afterWheel < initial, "wheel zoom should narrow the visible area");
+  const touch = (type, distance) => {
+    const event = new w.Event(type, { bubbles: true, cancelable: true });
+    const touches = distance
+      ? [-1, 1].map((sign, index) => ({
+          identifier: index,
+          clientX: 450 + sign * distance,
+          clientY: 390,
+          target: b,
+        }))
+      : [];
+    Object.assign(event, { touches, changedTouches: touches });
+    b.dispatchEvent(event);
+  };
+  touch("touchstart", 50);
+  touch("touchmove", 110);
+  touch("touchend", 0);
+  await pause();
+  assert.ok(
+    markers() < afterWheel,
+    "pinch zoom should narrow the visible area",
+  );
   click("plus");
   click("minus");
   click("theme");

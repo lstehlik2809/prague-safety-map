@@ -1,5 +1,9 @@
 # Prague Safety Map
 
+[Open the map](https://prague-safety-map.louies2809.chatgpt.site) · [Android test builds](https://github.com/lstehlik2809/prague-safety-map/releases) · [Data update status](https://github.com/lstehlik2809/prague-safety-map/actions/workflows/data.yml)
+
+Remote MCP endpoint for compatible assistants — `https://prague-safety-map.louies2809.chatgpt.site/api/mcp`
+
 An English and Czech map of police reports in Prague. Use a neighbourhood, a PID stop, a point on the map or your location. Select the category and a 3, 6 or 12 month window. Zoom with two fingers, the mouse wheel or the map buttons.
 
 ## What the numbers mean
@@ -11,7 +15,7 @@ The included historical snapshot covers January through December 2023. It has 9,
 - One class per ID, in priority order 41 theft from vehicles including parts and fuel, 43 theft from people, 42 bicycles, 37 two-track motor vehicles, 8 intentional bodily harm, 3 robbery. Includes attempts and completed reports where classified together.
 - Police anonymise locations using Voronoi zones. We group their representative points into H3 resolution 8 hexagons. Moving across a boundary can change the displayed count without a real change in exposure. Place names are approximate. District labels use the cell centre.
 - Compare the same months and class across cells with at least 95% of their area inside Prague, including zeroes. A high count requires at least five reports and five times the mean. This is a display rule. It has no predictive calibration. Border cells are omitted from alerts.
-- Boundaries from [IPR Praha](https://mp.iprpraha.cz/arcgis/rest/services/Hosted/MAP_CUR_MAP_MESTSKECASTI_P/FeatureServer/0), stops from [PID](https://data.pid.cz/stops/json/stops.json). Basemap © OpenStreetMap contributors and CARTO. The map makes tile requests for the visible area. The app does not send GPS coordinates or retain a route. MCP queries send the supplied destination to the server.
+- Boundaries from [IPR Praha](https://mp.iprpraha.cz/arcgis/rest/services/Hosted/MAP_CUR_MAP_MESTSKECASTI_P/FeatureServer/0), stops from [PID](https://data.pid.cz/stops/json/stops.json). Basemap © OpenStreetMap contributors. The map makes tile requests for the visible area. The app does not send GPS coordinates or retain a route. MCP queries send the supplied destination to the server.
 
 ## Mobile
 

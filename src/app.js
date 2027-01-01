@@ -175,22 +175,16 @@ const map = L.map("map", {
     [50.3, 14.95],
   ],
   attributionControl: false,
-}).setView(point, innerWidth < 720 ? 13 : 13.25);
+}).setView(point, innerWidth < 720 ? 13.5 : 13.75);
 L.control.attribution({ prefix: false }).addTo(map);
 const markers = L.layerGroup().addTo(map);
 function tiles() {
   if (layer) layer.remove();
-  layer = L.tileLayer(
-    "https://{s}.basemaps.cartocdn.com/" +
-      (dark ? "dark_all" : "rastertiles/voyager") +
-      "/{z}/{x}/{y}{r}.png",
-    {
-      subdomains: "abcd",
-      maxZoom: 19,
-      attribution:
-        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>',
-    },
-  ).addTo(map);
+  layer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution:
+      '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+  }).addTo(map);
   let failures = 0,
     ok = false;
   layer.on("tileload", () => (ok = true));
@@ -594,7 +588,7 @@ function alerts() {
          .map((l, i) => choice("alertcat:" + i, l, i === alertFilter, icons[i]))
          .join("")
  }
- <p>${tr("GPS stays on this device. Map tiles are requested from CARTO for the visible area.", "GPS zůstává v zařízení. Mapové dlaždice pro viditelnou oblast dodává CARTO.")}</p>
+ <p>${tr("GPS stays on this device. Map tiles are requested from OpenStreetMap for the visible area.", "GPS zůstává v zařízení. Mapové dlaždice pro viditelnou oblast dodává OpenStreetMap.")}</p>
  ${textButton(tracking ? "stop" : "start", Bell, tracking ? tr("Stop tracking", "Ukončit sledování") : tr("Enable location & alerts", "Povolit polohu a upozornění"), "primary wide")}`,
   );
 }
@@ -607,7 +601,7 @@ function about() {
  <p>${labels().join(" · ")}</p><h3>${tr("How areas compare", "Jak porovnáváme oblasti")}</h3>
  <p>${tr("The dashed hexagon is the selected area. Its label uses a nearby place and the district at its centre. We average counts across", "Přerušovaná čára vymezuje oblast. Název je podle blízkého místa a městské části ve středu oblasti. Průměr počítáme z")} ${summary.areas} ${tr("similar H3 cells at least 95% inside Prague, including zero counts. Border counts may be lower. Dots show nonzero counts.", "podobně velkých buněk H3, které leží alespoň z 95 % v Praze, včetně nul. Na hranicích mohou být počty nižší. Body ukazují nenulové hodnoty.")}</p>
  <p>${tr("Colour thresholds start at 1×, 2× and 5× the average, with floors of 1, 2 and 5 reports. Busy areas may have more reports because there are more people and vehicles. These counts cannot estimate personal odds.", "Barevné hranice začínají na 1×, 2× a 5× průměru, minimálně na 1, 2 a 5 případech. Na rušných místech může být více případů kvůli počtu lidí a aut. Osobní pravděpodobnost z počtů nelze odhadnout.")}</p>
- <p>${tr("Monthly update checks retain the last complete year of data if the source is offline. GPS coordinates are processed locally. CARTO receives map tile requests for the area you view.", "Měsíční kontrola při výpadku zdroje zachová posledních 12 úplných měsíců. GPS zpracovává zařízení. CARTO dostává požadavky na dlaždice zobrazené oblasti.")}</p>
+ <p>${tr("Monthly update checks retain the last complete year of data if the source is offline. GPS coordinates are processed locally. OpenStreetMap receives map tile requests for the area you view.", "Měsíční kontrola při výpadku zdroje zachová posledních 12 úplných měsíců. GPS zpracovává zařízení. OpenStreetMap dostává požadavky na dlaždice zobrazené oblasti.")}</p>
  <p><a href="https://kriminalita.policie.gov.cz/" target="_blank" rel="noopener">Policie ČR</a> · <a href="https://geoportalpraha.cz/">IPR Praha</a> · <a href="https://pid.cz/o-systemu/opendata/">PID</a> · <a href="https://github.com/lstehlik2809/prague-safety-map">GitHub</a></p>
  <p>${tr("To install, use Add to Home Screen in your browser menu or the Share menu in Safari.", "Pro instalaci použijte Přidat na plochu v nabídce prohlížeče nebo nabídce Sdílet v Safari.")}</p>
  ${textButton("agent", Radio, tr("Connect an AI assistant", "Připojit AI asistenta"), "primary wide")}`,
@@ -636,7 +630,6 @@ document.addEventListener("click", (e) => {
       dark = !dark;
       save("theme", dark ? "dark" : "light");
       render();
-      tiles();
       break;
     case "lang":
       show(

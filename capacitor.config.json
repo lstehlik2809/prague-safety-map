@@ -1,7 +1,10 @@
 {
-  "appId":"cz.praguesafetymap.mobile",
-  "appName":"Prague Safety Map",
-  "webDir":"dist/client",
-  "android":{"useLegacyBridge":true},
-  "plugins":{"LocalNotifications":{"smallIcon":"ic_tracking","iconColor":"#00766b"}}
+  "appId": "cz.praguesafetymap.mobile",
+  "appName": "Prague Safety Map",
+  "appendUserAgent": " PragueSafetyMap/1.0 (+https://github.com/lstehlik2809/prague-safety-map)",
+  "webDir": "dist/client",
+  "android": { "useLegacyBridge": true },
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_tracking", "iconColor": "#00766b" }
+  }
 }
