@@ -62,5 +62,22 @@ jobs:
             git commit -m "Publish map from $GITHUB_SHA"
             git push origin HEAD:gh-pages
           fi
-          # Push events from GITHUB_TOKEN don't trigger a branch build automatically.
-          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          # Check for a branch build before requesting one. A second request
+          # while the first is running can cancel it.
+          expected=$(git rev-parse HEAD)
+          endpoint="repos/$GITHUB_REPOSITORY/pages/builds"
+          sleep 5
+          latest=$(gh api "$endpoint/latest")
+          if [ "$(jq -r .commit <<< "$latest")" != "$expected" ] || [ "$(jq -r .status <<< "$latest")" = errored ]; then
+            gh api --method POST "$endpoint"
+          fi
+          for attempt in {1..30}; do
+            latest=$(gh api "$endpoint/latest")
+            if [ "$(jq -r .commit <<< "$latest")" = "$expected" ] && [ "$(jq -r .status <<< "$latest")" = built ]; then
+              echo "GitHub Pages published $expected"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Pages did not publish $expected within five minutes"
+          exit 1
