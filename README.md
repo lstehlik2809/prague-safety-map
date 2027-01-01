@@ -1,8 +1,12 @@
-[Open the public map](https://prague-safety-map.louies2809.chatgpt.site) · [Connect an agent](https://prague-safety-map.louies2809.chatgpt.site/#agent)
+[Open the public map](https://lstehlik2809.github.io/prague-safety-map/) · [Install on a phone](https://lstehlik2809.github.io/prague-safety-map/#install) · [Connect an agent](https://lstehlik2809.github.io/prague-safety-map/#agent)
 
-**Update from 1.0** — Install this build to see the newer data. It supports both grouped and detailed police exports. It uses the same preview signing certificate as 1.0.
+### Android 1.2
 
-**Coverage** — October 2025 through September 2026. The [archived police counts](https://github.com/Nojmi/praha-pod-lupou/tree/ab1adb19065a87c93bde70c640ea41de7b30b7f3/data) cover theft, burglary, fraud and violent crime. Car and bicycle detail is available separately in the 2023 archive under the date selector. Data can be delayed. [Check current coverage](https://prague-safety-map.louies2809.chatgpt.site/api/status). The app checks for new data on launch and while open. If the police feed restores the six detailed categories, review your alert choice.
+Install the signed APK over 1.1. Both releases use the same signing certificate. Reopen Area alerts and check your category after the update.
+
+The new map estimates counts by distributing records across the anonymised police zones. Blue shades show relative rank, red marks the selection. Alerts cover the top 5% of comparable areas, with a minimum of five estimated records. The app now checks GitHub directly for data.
+
+**Coverage** — The release includes the same four broad groups for October 2025 through September 2026. Data remain delayed. Parking, cycling and walking queries that depend on missing subtypes return clearly labelled 2023 estimates through MCP, with alerts disabled. [Check current coverage](https://prague-safety-map.louies2809.chatgpt.site/api/status).
 
 ### Android preview
 Download the signed APK below for Android 8 or later. This is a test release outside Google Play. It uses a preview signing key. Later store releases may require uninstalling the preview first. Choose Area alerts, select a category, and grant precise location and notification permissions while the app is visible. Android shows an ongoing system notification. Stop via Area alerts. Battery management can interrupt tracking. Background delivery has not been validated on a physical phone.
@@ -11,7 +15,11 @@ Download the signed APK below for Android 8 or later. This is a test release out
 Use the web map on iPhone or build the native project with your Apple signing team. Browser alerts require the map to be visible. No signed iOS build is included.
 
 ### Agents
-The ZIP includes plugin manifests, a planning skill, a local stdio adapter and an optional iCalendar reader. Extract it and follow its README. Agent permissions and calendar automation must be configured separately. The public MCP server accepts read-only calls at https://prague-safety-map.louies2809.chatgpt.site/api/mcp.
+The prague-safety-plugin.zip archive includes plugin manifests, a planning skill, a local stdio adapter and an optional iCalendar reader. Extract it and follow its README. Agent permissions and calendar automation must be configured separately. The public MCP server accepts read-only calls at https://prague-safety-map.louies2809.chatgpt.site/api/mcp.
 
 ### Data and privacy
 Police reports are anonymised. Historical reports cannot predict personal safety. Coordinates used for the phone's location check stay on the device. OpenStreetMap receives requests for the visible tiles. The MCP and HTTP APIs receive only the input supplied by the calling agent. Do not send event text or calendar links.
+
+### Optional local data check
+
+Prague-data-refresh.zip is a separate desktop utility for maintainers. Extract it and read Navod.txt. It runs the same Python importer as the repository in a temporary virtual environment, installing dependencies from PyPI. When a complete official series is available, it creates an archive with three aggregated JSON files. It does not publish or upload files. It is not required for the Android app.
