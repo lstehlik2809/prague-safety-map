@@ -84,7 +84,7 @@ let point = [50.0753, 14.4385],
   active = lookup(...point),
   watch = null,
   tracking = false,
-  alertFilter = 0,
+  alertFilter = -1,
   lastZone = "",
   timer;
 const lastAlert = new Map();
@@ -371,7 +371,7 @@ function toolbar() {
       "filter",
       icon(Layers, 18) +
         "<span>" +
-        (filter < 0 ? all() : labels()[filter]) +
+        categoryLabel(filter) +
         "</span>" +
         icon(ChevronDown, 16),
       tr("Map category", "Kategorie na mapě"),
@@ -506,6 +506,15 @@ const choice = (a, label, selected, i) =>
     label,
     "choice " + (selected ? "chosen" : ""),
   );
+// Both selectors use the same category indices as stats(). -1 ranks the sum once.
+const categoryChoices = (action, selected) =>
+  choice(action + ":-1", all(), selected < 0, Layers) +
+  labels()
+    .map((label, i) =>
+      choice(action + ":" + i, label, i === selected, icons()[i]),
+    )
+    .join("");
+const categoryLabel = (index) => (index < 0 ? all() : labels()[index]);
 function stop() {
   if (tracking) request++;
   if (watch != null) untrack(watch);
@@ -576,34 +585,21 @@ function locate(follow) {
       moved &&
       v.level === 3 &&
       ranked(id) &&
-      Date.now() - (lastAlert.get(id + alertFilter) || 0) > 600000
+      Date.now() - (lastAlert.get(id + ":" + alertFilter) || 0) > 600000
     ) {
-      lastAlert.set(id + alertFilter, Date.now());
-      toast(
-        name +
-          " · " +
-          labels()[alertFilter] +
-          " · " +
-          v.total +
-          " (" +
-          range() +
-          "). " +
-          busy() +
-          " " +
-          actions()[alertFilter],
-        true,
-      );
+      lastAlert.set(id + ":" + alertFilter, Date.now());
+      const label = categoryLabel(alertFilter);
+      const note =
+        alertFilter < 0
+          ? tr(
+              "This is a historical total across all categories.",
+              "Jde o součet historických záznamů ze všech kategorií.",
+            )
+          : actions()[alertFilter];
+      const message = v.total + " (" + range() + "). " + busy() + " " + note;
+      toast(name + " · " + label + " · " + message, true);
       if (native)
-        notify(
-          labels()[alertFilter] + " · " + name,
-          v.total +
-            " (" +
-            range() +
-            "). " +
-            busy() +
-            " " +
-            actions()[alertFilter],
-        ).catch(() =>
+        notify(label + " · " + name, message).catch(() =>
           toast(tr("Notification failed", "Oznámení se nezdařilo")),
         );
       else navigator.vibrate?.([140, 80, 140]);
@@ -662,19 +658,11 @@ function alerts() {
   }
   show(
     tr("Area alerts", "Upozornění"),
-    `<p>${tr("Choose a category. Your phone will let you know when you enter one of the 5% of areas with the most records. These are usually busy places in the centre.", "Zvolte kategorii. Telefon vás upozorní, když vstoupíte do některé z 5 % oblastí s nejvíce záznamy. Většinou jde o rušná místa v centru.")}</p>
+    `<p>${tr("Get an alert when you enter an area in Prague’s top 5% by record count. Choose “All categories” for the combined total or select one type of crime.", "Telefon vás upozorní, když vstoupíte do oblasti, která patří mezi 5 % míst v Praze s nejvíce záznamy. Volba „Všechny kategorie“ sečte záznamy za všechny typy. Vybrat můžete i jedinou kategorii.")}</p>
  <p><b>${native ? tr("Background tracking continues with the screen locked. Allow precise location and notifications. It uses battery and may stop if you close the app or the system suspends it.", "Sledování běží i se zamčenou obrazovkou. Povolte přesnou polohu a oznámení. Sledování spotřebovává baterii a při ukončení aplikace nebo zásahu systému se může zastavit.") : tr("Web alerts work while this map is visible. For background alerts use the native app.", "Na webu fungují upozornění při zobrazené mapě. Pro sledování na pozadí použijte nativní aplikaci.")}</b></p>
  ${native ? "" : '<p><a href="https://github.com/lstehlik2809/prague-safety-map/releases" target="_blank" rel="noopener">' + tr("Mobile downloads", "Stažení mobilní aplikace") + "</a></p>"}
  <strong>${range()}</strong><p>${tr("This uses historical reports. It cannot detect live threats. Tracking stops if you select a different place, category or period. ", "Využívá historické záznamy. Nezjistí aktuální hrozbu. Výběr jiného místa, kategorie nebo období sledování ukončí. ")}</p>
- ${
-   tracking
-     ? ""
-     : labels()
-         .map((l, i) =>
-           choice("alertcat:" + i, l, i === alertFilter, icons()[i]),
-         )
-         .join("")
- }
+ ${tracking ? "<strong>" + tr("Watching · ", "Sleduji · ") + categoryLabel(alertFilter) + "</strong>" : categoryChoices("alertcat", alertFilter)}
  <p>${tr("GPS stays on this device. Map tiles are requested from OpenStreetMap for the visible area.", "GPS zůstává v zařízení. Mapové dlaždice pro viditelnou oblast dodává OpenStreetMap.")}</p>
  ${textButton(tracking ? "stop" : "start", Bell, tracking ? tr("Stop tracking", "Ukončit sledování") : tr("Enable location & alerts", "Povolit polohu a upozornění"), "primary wide")}`,
   );
@@ -784,6 +772,7 @@ document.addEventListener("click", (e) => {
       copyText(a === "copy" ? base + "/api/mcp" : $("#instructions").value);
       break;
     case "alerts":
+      if (!tracking) alertFilter = filter;
       alerts();
       break;
     case "alertcat":
@@ -844,7 +833,7 @@ document.addEventListener("click", (e) => {
       cityTime = false;
       data = archiveMode ? archive : latest;
       filter = -1;
-      alertFilter = 0;
+      alertFilter = -1;
       if (a !== "timearchive") period = 12;
       render();
       const aside = $("aside");
@@ -864,10 +853,7 @@ document.addEventListener("click", (e) => {
     case "filter":
       show(
         tr("Map category", "Kategorie na mapě"),
-        choice("cat:-1", all(), filter < 0, Layers) +
-          labels()
-            .map((l, j) => choice("cat:" + j, l, filter === j, icons()[j]))
-            .join(""),
+        categoryChoices("cat", filter),
       );
       break;
     case "cat":
@@ -916,7 +902,7 @@ function accept(d) {
     timeView = "months";
     cityTime = false;
     filter = -1;
-    alertFilter = 0;
+    alertFilter = -1;
     toast(
       tr(
         "New police categories available. Review your alert settings.",

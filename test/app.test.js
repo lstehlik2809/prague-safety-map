@@ -202,6 +202,13 @@ test("English map, language, category, theme, zoom, search and location states",
     assert.equal(d.querySelectorAll(".trend .bars").length, 2);
     click("latest");
   }
+  click("alerts");
+  assert.equal($("dialog .chosen").textContent, "All categories");
+  assert.equal(
+    d.querySelectorAll("dialog .choice").length,
+    keys(data).length + 1,
+  );
+  click("close");
   click("install");
   assert.ok($("dialog").open);
   assert.equal($(".install-guide h3").textContent, "Android");
@@ -248,6 +255,15 @@ test("English map, language, category, theme, zoom, search and location states",
   assert.equal($("#dialog-title").textContent, "Instalace do telefonu");
   click("close");
   click("cat:0");
+  assert.match(
+    $(".summary h2").textContent,
+    grouped(data) ? /Krádeže/ : /vozidel/,
+  );
+  click("alerts");
+  assert.equal($("dialog .chosen").dataset.action, "alertcat:0");
+  click("alertcat:-1");
+  assert.equal($("dialog .chosen").textContent, "Všechny kategorie");
+  click("close");
   assert.match(
     $(".summary h2").textContent,
     grouped(data) ? /Krádeže/ : /vozidel/,
@@ -307,14 +323,60 @@ test("English map, language, category, theme, zoom, search and location states",
   click("locate");
   assert.match($("#toast").textContent, /zamítnuta/);
   click("alerts");
+  click("alertcat:0");
+  click("alertcat:-1");
+  assert.equal($("dialog .chosen").textContent, "Všechny kategorie");
   click("start");
   watcher({ coords: { latitude: 50.0753, longitude: 14.4385, accuracy: 500 } });
   assert.match($("#toast").textContent, /přesnější/);
-  watcher({ coords: { latitude: 50.0753, longitude: 14.4385, accuracy: 5 } });
+  const combined = stats(data, 3);
+  const single = stats(data, 3, 0);
+  const point = places.find(([, y, x]) => {
+    const id = lookup(y, x);
+    return (
+      id &&
+      cells[id][3] >= 0.95 &&
+      combined.values[id].level === 3 &&
+      single.values[id].level === 3
+    );
+  });
+  const [, latitude, longitude] = point;
+  const id = lookup(latitude, longitude);
+  const here = { coords: { latitude, longitude, accuracy: 5 } };
+  let alertsSent = 0;
+  w.navigator.vibrate = () => ++alertsSent;
+  watcher(here);
+  watcher(here);
+  assert.equal(alertsSent, 1);
   assert.match($(".kicker").textContent, /5 m/);
+  assert.ok(
+    $("#toast").textContent.includes(
+      "Všechny kategorie · " + combined.values[id].total,
+    ),
+  );
+  assert.doesNotMatch($("#toast").textContent, /undefined/);
   click("alerts");
+  assert.match($("dialog").textContent, /Sleduji · Všechny kategorie/);
   click("stop");
   assert.ok(cleared);
+  click("alerts");
+  click("alertcat:0");
+  click("start");
+  watcher(here);
+  assert.equal(alertsSent, 2);
+  assert.ok(
+    $("#toast").textContent.includes(
+      (grouped(data) ? "Krádeže" : "Krádeže z vozidel") +
+        " · " +
+        single.values[id].total,
+    ),
+  );
+  assert.match(
+    $("#toast").textContent,
+    grouped(data) ? /Cennosti/ : /zavazadla/,
+  );
+  click("alerts");
+  click("stop");
 });
 test("agent resolves known places, rejects event details and clarifies unknowns", async () => {
   const { destination } = await import("../src/destination.js");
