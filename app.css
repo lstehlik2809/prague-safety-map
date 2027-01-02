@@ -1164,6 +1164,12 @@ small {
 .summary .hint {
   margin-top: 10px;
 }
+.top-types {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: 14px;
+  line-height: 1.35;
+}
 .breakdown .row {
   margin-bottom: 11px;
 }
