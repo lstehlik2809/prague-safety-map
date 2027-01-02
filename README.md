@@ -1,16 +1,20 @@
 [Open the public map](https://lstehlik2809.github.io/prague-safety-map/) · [Install on a phone](https://lstehlik2809.github.io/prague-safety-map/#install) · [Connect an agent](https://lstehlik2809.github.io/prague-safety-map/#agent)
 
-### Android 1.4
+### Android 1.5
 
-Install the signed APK over the previous preview. Open **Area alerts → All categories → Enable location & alerts**. To track just one category, choose it instead. The initial selection follows the map. To change it while tracking, tap **Watching → Stop tracking** and open **Area alerts** again.
+Install the signed APK over the previous preview. Open **Area alerts → All categories → Enable location & alerts**. To change the current selection, choose **Watching → Stop tracking** and open **Area alerts** again.
 
-With **All categories**, your phone alerts you when you enter an area in the top 5% of Prague areas by the combined number of records. A high count in just one category may not trigger a combined alert. You get a single notification even when several categories have high counts.
+One category in the top 5% is enough to trigger a notification. It lists every qualifying type and its estimated count for the selected period. For example, an area may stand out for burglary even if the combined count is typical. The map colour still shows the combined count. Check **By category** for the individual types that reach the cutoff.
+
+Look for the new blue icon with the twin spires of Týn, Charles Bridge and the Vltava.
 
 **Česky**
 
-Nainstalujte APK jako aktualizaci stávající aplikace. Zvolte **Upozornění → Všechny kategorie → Povolit polohu a upozornění**. Můžete vybrat i jednu kategorii. Aplikace předem vybere stejnou možnost jako na mapě. Pokud už sledování běží, klepněte na **Sleduji → Ukončit sledování** a znovu otevřete **Upozornění**.
+Nainstalujte APK jako aktualizaci stávající aplikace. Zvolte **Upozornění → Všechny kategorie → Povolit polohu a upozornění**. Pokud už sledování běží, klepněte na **Sleduji → Ukončit sledování** a znovu otevřete **Upozornění**.
 
-Při volbě **Všechny kategorie** dostanete jedno upozornění při vstupu do oblasti, která podle součtu záznamů patří mezi 5 % míst v Praze s nejvíce případy. Pro konkrétní typ, třeba krádeže, vyberte přímo jeho kategorii. Oblast s vysokým počtem krádeží totiž nemusí patřit mezi prvních 5 % podle celkového počtu případů.
+Nově stačí, aby místo patřilo mezi horních 5 % pražských oblastí v jediné kategorii. V jednom upozornění uvidíte všechny takové kategorie a odhadované počty případů za vybrané období. Například vloupání může být v oblasti hodně, i když je celkový počet případů běžný. Barva na mapě dál odpovídá součtu. V detailu oblasti najdete přehled pod nadpisem **Podle kategorie**.
+
+Aplikaci poznáte podle nové modré ikony s věžemi Týnského chrámu, Karlovým mostem a Vltavou.
 
 **Coverage** — The release includes the same four broad groups for October 2025 through September 2026. Data remain delayed. Parking, cycling and walking queries that depend on missing subtypes return clearly labelled 2023 estimates through MCP, with alerts disabled. [Check current coverage](https://prague-safety-map.louies2809.chatgpt.site/api/status).
 
