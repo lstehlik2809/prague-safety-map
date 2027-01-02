@@ -1,10 +1,14 @@
 [Open the public map](https://lstehlik2809.github.io/prague-safety-map/) · [Install on a phone](https://lstehlik2809.github.io/prague-safety-map/#install) · [Connect an agent](https://lstehlik2809.github.io/prague-safety-map/#agent)
 
-### Android 1.2
+### Android 1.3
 
-Install the signed APK over 1.1. Both releases use the same signing certificate. Reopen Area alerts and check your category after the update.
+Install the signed APK over 1.2. The signing certificate is unchanged. Check your alert settings after upgrading.
 
-The new map estimates counts by distributing records across the anonymised police zones. Blue shades show relative rank, red marks the selection. Alerts cover the top 5% of comparable areas, with a minimum of five estimated records. The app now checks GitHub directly for data.
+Under the monthly chart, choose **View reporting times in 2023**, then pick a category. Weekdays and hours show when police received reports. A break-in overnight may be reported in the morning. These charts cannot tell you when it is safer to park. They do not change the alert rules. Switching to the archive stops area alerts.
+
+Local distributions use the same area estimates as the map. At least seven records are required for weekdays and 24 for hours. Where there are too few, you can explicitly switch the chart to all Prague. [How to read the charts](https://github.com/lstehlik2809/prague-safety-map#how-to-read-reporting-times).
+
+**Česky** — Pod měsíčním grafem zvolte **Zobrazit časy oznámení v roce 2023** a vyberte kategorii. Graf ukazuje čas oznámení policii. Auto mohl někdo vykrást v noci a majitel to zjistí až ráno. Z grafu nelze určit, kdy je bezpečnější parkovat. Přepnutím na archiv se vypnou upozornění.
 
 **Coverage** — The release includes the same four broad groups for October 2025 through September 2026. Data remain delayed. Parking, cycling and walking queries that depend on missing subtypes return clearly labelled 2023 estimates through MCP, with alerts disabled. [Check current coverage](https://prague-safety-map.louies2809.chatgpt.site/api/status).
 
