@@ -64,9 +64,9 @@ for (const size of [192, 512]) {
   await add(
     name,
     "image/png",
-    await sharp(Buffer.from(svg))
+    await sharp(Buffer.from(svg), { density: 600 })
       .resize(size, size)
-      .flatten({ background: "white" })
+      .flatten({ background: "#1f3a68" })
       .png()
       .toBuffer(),
     true,

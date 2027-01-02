@@ -119,7 +119,8 @@ export function report(
     cityMean: +average.toFixed(2),
     referenceAreas: areas,
     level: ["lower", "average", "elevated", "high"][level],
-    alert: level === 3 && ranked(id),
+    alert: values[id].alertCategories.length > 0,
+    alertCategories: values[id].alertCategories.map((i) => keys(d)[i]),
     delayed: late(d),
     breakdown: grouped(d)
       ? "broad classes, no subtype counts"
@@ -131,7 +132,7 @@ export function report(
           ? "Policie ČR via Praha pod lupou · https://github.com/Nojmi/praha-pod-lupou/tree/ab1adb19065a87c93bde70c640ea41de7b30b7f3/data"
           : "Policie ČR · https://kriminalita.policie.gov.cz/",
     interpretation:
-      "Historical reports at anonymized locations, not live risk or personal odds. Counts are estimates: police publish records by zone and we spread each zone over the hexagons it covers. Busy areas have more records because more people are there. Use moreThanPercentOfAreas for comparison. It is null below 5 records, too few to rank. Alerts mark the top 5% of areas with at least 5 records, not danger.",
+      "Historical reports at anonymized locations, not live risk or personal odds. Counts are estimates: police publish records by zone and we spread each zone over the hexagons it covers. Busy areas have more records because more people are there. Use moreThanPercentOfAreas for comparison. It is null below 5 records, too few to rank. For all, level and rank describe the total. Name each type in alertCategories. Each reached its own top 5% cutoff with at least 5 records. Alerts are disabled in the archive.",
   };
 }
 const headers = {

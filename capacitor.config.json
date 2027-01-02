@@ -1,7 +1,7 @@
 {
   "appId": "cz.praguesafetymap.mobile",
   "appName": "Prague Safety Map",
-  "appendUserAgent": " PragueSafetyMap/1.4 (+https://github.com/lstehlik2809/prague-safety-map)",
+  "appendUserAgent": " PragueSafetyMap/1.5 (+https://github.com/lstehlik2809/prague-safety-map)",
   "webDir": "dist/client",
   "android": { "useLegacyBridge": true },
   "plugins": {

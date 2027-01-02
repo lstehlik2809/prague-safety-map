@@ -78,6 +78,8 @@ export function nearest(lat, lon) {
 }
 // Records are spread over police zones, so sums are fractions until displayed.
 const below = (sorted, n) => sorted.filter((v) => v < n).length;
+const topFiveCut = (sorted) =>
+  Math.max(5, sorted[Math.floor(0.95 * sorted.length)]);
 export function stats(data, period = 12, filter = -1) {
   const values = {},
     blank = keys(data).map(() => Array(12).fill(0));
@@ -98,12 +100,26 @@ export function stats(data, period = 12, filter = -1) {
     at = (q) => sorted[Math.floor(q * sorted.length)];
   // Median, top 20% and top 5%. The upper two need at least five records, as
   // one or two more would otherwise move a rare category by a whole class.
-  const cuts = [
-    Math.max(2, at(0.5)),
-    Math.max(5, at(0.8)),
-    Math.max(5, at(0.95)),
-  ];
-  for (const v of Object.values(values)) {
+  const cuts = [Math.max(2, at(0.5)), Math.max(5, at(0.8)), topFiveCut(sorted)];
+  // The all-category map ranks the total. Alerts compare each type against
+  // its own Prague distribution, using the same rounding, ties and minimum.
+  // Compute these once per period so GPS updates only need a cell lookup.
+  const alertCuts = keys(data).map((_, i) =>
+    filter < 0
+      ? topFiveCut(
+          reference.map((id) => values[id].counts[i]).sort((a, b) => a - b),
+        )
+      : i === filter
+        ? cuts[2]
+        : Infinity,
+  );
+  for (const [id, v] of Object.entries(values)) {
+    v.alertCategories = [];
+    if (data.source !== "archive-2023" && ranked(id)) {
+      v.counts.forEach((count, i) => {
+        if (count >= alertCuts[i]) v.alertCategories.push(i);
+      });
+    }
     v.level = cuts.filter((n) => v.total >= n).length;
     v.rank = Math.floor((100 * below(sorted, v.total)) / sorted.length);
   }

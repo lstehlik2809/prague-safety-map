@@ -55,6 +55,46 @@ test("data contract and edge checks", () => {
   for (const [id, [y, x]] of Object.entries(cells))
     assert.equal(lookup(y, x), id);
 });
+test("any category can trigger one area alert, independent of the total", () => {
+  for (const months of [3, 6, 12]) {
+    const all = stats(data, months);
+    const separate = keys(data).map((_, i) => stats(data, months, i));
+    for (const [id, v] of Object.entries(all.values)) {
+      const expected = [];
+      separate.forEach((s, i) => {
+        const qualifies = cells[id][3] >= 0.95 && s.values[id].level === 3;
+        if (qualifies) expected.push(i);
+        assert.deepEqual(s.values[id].alertCategories, qualifies ? [i] : []);
+      });
+      assert.deepEqual(v.alertCategories, expected);
+    }
+    assert.ok(
+      Object.values(stats(archive, months).values).every(
+        (v) => !v.alertCategories.length,
+      ),
+    );
+  }
+  // With sparse data, a high combined count alone must never trigger.
+  const latitude = 50.0753,
+    longitude = 14.4385,
+    id = lookup(latitude, longitude);
+  const sparse = { ...data, counts: { [id]: keys(data).map(() => [4]) } };
+  const v = stats(sparse).values[id];
+  assert.equal(v.level, 3);
+  assert.deepEqual(v.alertCategories, []);
+  if (data.source === "police-archive-2026") {
+    const stop = { latitude: 50.07269, longitude: 14.49107 };
+    const r = report(stop, data);
+    assert.equal(r.level, "elevated");
+    assert.equal(r.alert, true);
+    assert.deepEqual(r.alertCategories, ["burglary"]);
+    assert.equal(report({ ...stop, category: "theft" }, data).alert, false);
+    assert.deepEqual(
+      report({ ...stop, category: "bicycle" }, data).alertCategories,
+      [],
+    );
+  }
+});
 test("point, period and category have the same meaning for agents and map", async () => {
   const location = { latitude: 50.0753, longitude: 14.4385 };
   const m = report({ ...location, category: keys(data)[0], months: 3 }, data);
@@ -333,12 +373,7 @@ test("English map, language, category, theme, zoom, search and location states",
   const single = stats(data, 3, 0);
   const point = places.find(([, y, x]) => {
     const id = lookup(y, x);
-    return (
-      id &&
-      cells[id][3] >= 0.95 &&
-      combined.values[id].level === 3 &&
-      single.values[id].level === 3
-    );
+    return id && combined.values[id].alertCategories.includes(0);
   });
   const [, latitude, longitude] = point;
   const id = lookup(latitude, longitude);
@@ -349,12 +384,34 @@ test("English map, language, category, theme, zoom, search and location states",
   watcher(here);
   assert.equal(alertsSent, 1);
   assert.match($(".kicker").textContent, /5 m/);
-  assert.ok(
-    $("#toast").textContent.includes(
-      "Všechny kategorie · " + combined.values[id].total,
-    ),
-  );
-  assert.doesNotMatch($("#toast").textContent, /undefined/);
+  const czLabels = Array.from(d.querySelectorAll(".breakdown .item"))
+    .sort(
+      (a, b) =>
+        Number(a.dataset.action.split(":")[1]) -
+        Number(b.dataset.action.split(":")[1]),
+    )
+    .map((b) => b.querySelector("span").textContent);
+  const message = $("#toast").textContent;
+  czLabels.forEach((label, i) => {
+    const hit = combined.values[id].alertCategories.includes(i);
+    assert.equal(
+      message.includes(label + " · " + combined.values[id].counts[i]),
+      hit,
+    );
+    assert.equal($(".top-types").textContent.includes(label), hit);
+  });
+  assert.doesNotMatch(message, /undefined/);
+  if (data.source === "police-archive-2026") {
+    watcher({
+      coords: { latitude: 50.07269, longitude: 14.49107, accuracy: 10 },
+    });
+    assert.equal(alertsSent, 2);
+    assert.match($("#toast").textContent, /Vloupání/);
+    assert.doesNotMatch($("#toast").textContent, /Krádeže|Podvody|Násilná/);
+    watcher(here);
+    assert.equal(alertsSent, 2);
+  }
+  const beforeSingle = alertsSent;
   click("alerts");
   assert.match($("dialog").textContent, /Sleduji · Všechny kategorie/);
   click("stop");
@@ -363,7 +420,7 @@ test("English map, language, category, theme, zoom, search and location states",
   click("alertcat:0");
   click("start");
   watcher(here);
-  assert.equal(alertsSent, 2);
+  assert.equal(alertsSent, beforeSingle + 1);
   assert.ok(
     $("#toast").textContent.includes(
       (grouped(data) ? "Krádeže" : "Krádeže z vozidel") +

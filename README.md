@@ -52,7 +52,9 @@ Sloupce sčítají hlášení za zvolené období v pražském čase. Místní p
 
 Open **Area alerts** and choose **All categories** or one category, then tap **Enable location & alerts**. The initial selection follows the map. Starting alerts applies your choice to the map for the selected period. To switch, tap **Watching**, stop tracking and open **Area alerts** again.
 
-**All categories** ranks areas by the sum of records across the available categories. You get one alert on entering a qualifying area. A high count for one category alone might leave the combined total outside the top 5%. Select that category if it matters most to you. The 2023 archive has no alerts.
+**All categories** checks each available category separately. Entering an area in the top 5% for even one category triggers one notification listing every qualifying type and its estimated count. For example, an area can qualify for burglary even if its total is below the top 5%. The map still shades the total. The area details list the matching types. Only the selected period is used, with at least five records per qualifying type, ties at the cutoff included and border cells excluded. The 2023 archive has no alerts.
+
+For an MCP or HTTP report with `category=all`, `level` and `moreThanPercentOfAreas` describe the combined count. The `alert` flag is true when `alertCategories` has at least one entry. Use those category keys to read the corresponding counts in `allCategories`.
 
 The web app is installable from the browser menu. Web location alerts require a visible page. Native Android and iOS use the Capacitor background geolocation plugin and local notifications. Start Area alerts while the app is visible. Allow precise location and notifications. On iOS allow background location when prompted. On Android a foreground service displays an ongoing notification. A 30 m movement threshold, an accuracy guard at 200 m and a 10 minute per-area cooldown reduce repeated alerts. System suspension, revocation, power restrictions and force quitting can stop updates. Turn alerts off via Area alerts or change map selection. Alerts cannot detect a live threat. Call 112 or 158 in an emergency.
 

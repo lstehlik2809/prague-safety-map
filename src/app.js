@@ -444,7 +444,8 @@ function legend() {
 let timeView = "months",
   cityTime = false;
 function panel() {
-  const { total, level, counts, monthly, rank } = summary.values[active],
+  const { total, level, counts, monthly, rank, alertCategories } =
+      summary.values[active],
     few = total < 5;
   const desc = few
     ? tr("Too few records to compare", "Na srovnání je záznamů málo")
@@ -466,6 +467,7 @@ function panel() {
  ${ranked(active) ? "" : `<p class="hint">${tr("On the city limits. Only the Prague part is counted.", "Oblast na hranici města. Počítáme jen pražskou část.")}</p>`}
  </section>
  <section class="breakdown"><div class="row"><h2>${tr("By category", "Podle kategorie")}</h2>${filter < 0 ? icon(SlidersHorizontal, 17) : btn("cat:-1", tr("Show all", "Zobrazit vše"), all(), "link")}</div>
+ ${filter < 0 && alertCategories.length ? `<p class="top-types">${tr("Top 5% in Prague", "Horních 5 % v Praze")} · <strong>${alertCategories.map((i) => labels()[i]).join(", ")}</strong></p>` : ""}
  ${indices.map((i) => btn("cat:" + i, icon(icons()[i], 19) + "<span>" + labels()[i] + '</span><div><i style="width:' + (100 * counts[i]) / Math.max(5, ...counts) + '%"></i></div><b>' + counts[i] + "</b>", labels()[i] + " · " + counts[i], "item " + (filter === i ? "chosen" : ""))).join("")}
  ${grouped(data) ? textButton("archive", CalendarDays, tr("Cars, bikes and robberies in 2023", "Auta, kola a loupeže v roce 2023"), "link more") : ""}
  </section>
@@ -506,7 +508,7 @@ const choice = (a, label, selected, i) =>
     label,
     "choice " + (selected ? "chosen" : ""),
   );
-// Both selectors use the same category indices as stats(). -1 ranks the sum once.
+// Both selectors pass -1 for all types. Only the map ranks their sum.
 const categoryChoices = (action, selected) =>
   choice(action + ":-1", all(), selected < 0, Layers) +
   labels()
@@ -580,26 +582,37 @@ function locate(follow) {
     accuracy = a;
     select([y, x], null, true, true);
     if (!follow) return;
-    const v = summary.values[id];
+    const { alertCategories: hits, counts } = summary.values[id];
+    const key = id + ":" + alertFilter;
     if (
       moved &&
-      v.level === 3 &&
-      ranked(id) &&
-      Date.now() - (lastAlert.get(id + ":" + alertFilter) || 0) > 600000
+      hits.length &&
+      Date.now() - (lastAlert.get(key) || 0) > 600000
     ) {
-      lastAlert.set(id + ":" + alertFilter, Date.now());
-      const label = categoryLabel(alertFilter);
-      const note =
-        alertFilter < 0
-          ? tr(
-              "This is a historical total across all categories.",
-              "Jde o součet historických záznamů ze všech kategorií.",
-            )
-          : actions()[alertFilter];
-      const message = v.total + " (" + range() + "). " + busy() + " " + note;
-      toast(name + " · " + label + " · " + message, true);
+      lastAlert.set(key, Date.now());
+      const types = labels();
+      const names = hits.map((i) => types[i]).join(", ");
+      const records = hits.map((i) => types[i] + " · " + counts[i]).join(", ");
+      const title =
+        hits.length === 1
+          ? names + " · " + name
+          : name +
+            " · " +
+            tr("Top 5% by category", "Horních 5 % podle kategorie");
+      const message =
+        hits.length === 1
+          ? counts[hits[0]] +
+            " (" +
+            range() +
+            "). " +
+            busy() +
+            " " +
+            actions()[hits[0]]
+          : records + " (" + range() + ").";
+      const heading = hits.length === 1 ? name + " · " + names : title;
+      toast(heading + " · " + message, true);
       if (native)
-        notify(label + " · " + name, message).catch(() =>
+        notify(title, message).catch(() =>
           toast(tr("Notification failed", "Oznámení se nezdařilo")),
         );
       else navigator.vibrate?.([140, 80, 140]);
@@ -658,7 +671,7 @@ function alerts() {
   }
   show(
     tr("Area alerts", "Upozornění"),
-    `<p>${tr("Get an alert when you enter an area in Prague’s top 5% by record count. Choose “All categories” for the combined total or select one type of crime.", "Telefon vás upozorní, když vstoupíte do oblasti, která patří mezi 5 % míst v Praze s nejvíce záznamy. Volba „Všechny kategorie“ sečte záznamy za všechny typy. Vybrat můžete i jedinou kategorii.")}</p>
+    `<p>${tr("With “All categories”, you get one alert if your area is in Prague’s top 5% for any category. The alert names every matching type. The map colour still shows the combined count. You can also watch just one category.", "Při volbě „Všechny kategorie“ stačí, aby oblast patřila mezi horních 5 % v Praze alespoň v jedné kategorii. V jednom upozornění uvidíte všechny takové kategorie. Barva mapy dál ukazuje součet. Sledovat můžete i jedinou kategorii.")}</p>
  <p><b>${native ? tr("Background tracking continues with the screen locked. Allow precise location and notifications. It uses battery and may stop if you close the app or the system suspends it.", "Sledování běží i se zamčenou obrazovkou. Povolte přesnou polohu a oznámení. Sledování spotřebovává baterii a při ukončení aplikace nebo zásahu systému se může zastavit.") : tr("Web alerts work while this map is visible. For background alerts use the native app.", "Na webu fungují upozornění při zobrazené mapě. Pro sledování na pozadí použijte nativní aplikaci.")}</b></p>
  ${native ? "" : '<p><a href="https://github.com/lstehlik2809/prague-safety-map/releases" target="_blank" rel="noopener">' + tr("Mobile downloads", "Stažení mobilní aplikace") + "</a></p>"}
  <strong>${range()}</strong><p>${tr("This uses historical reports. It cannot detect live threats. Tracking stops if you select a different place, category or period. ", "Využívá historické záznamy. Nezjistí aktuální hrozbu. Výběr jiného místa, kategorie nebo období sledování ukončí. ")}</p>

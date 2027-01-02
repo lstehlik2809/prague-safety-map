@@ -48,6 +48,6 @@ export function once(opts) {
 export async function notify(title, body) {
   if (native)
     await LocalNotifications.schedule({
-      notifications: [{ title, body, id: 3191 }],
+      notifications: [{ title, body, largeBody: body, id: 3191 }],
     });
 }
