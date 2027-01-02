@@ -61,12 +61,21 @@ await add("icon.svg", "image/svg+xml", svg);
 const icons = [];
 for (const size of [192, 512]) {
   const name = "icon-" + size + ".png";
+  // Leave room for home screen masks, as in the native launcher icons.
+  const pad = Math.round(size * 0.11);
   await add(
     name,
     "image/png",
     await sharp(Buffer.from(svg), { density: 600 })
-      .resize(size, size)
-      .flatten({ background: "#1f3a68" })
+      .resize(size - 2 * pad, size - 2 * pad)
+      .extend({
+        top: pad,
+        bottom: pad,
+        left: pad,
+        right: pad,
+        background: "white",
+      })
+      .flatten({ background: "white" })
       .png()
       .toBuffer(),
     true,

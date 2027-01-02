@@ -1,11 +1,9 @@
 import sharp from "sharp";
 import { readFile, readdir } from "node:fs/promises";
 const svg = await readFile("src/icon.svg");
-const navy = "#1f3a68";
 async function logo(path, scale) {
   const { width, height } = await sharp(path).metadata();
   const size = Math.floor(Math.min(width, height) * scale);
-  const background = path.toLowerCase().includes("splash") ? "white" : navy;
   const img = await sharp(svg, { density: 600 })
     .resize(size, size)
     .png()
@@ -15,7 +13,7 @@ async function logo(path, scale) {
       width,
       height,
       channels: 4,
-      background: path.includes("foreground") ? "transparent" : background,
+      background: path.includes("foreground") ? "transparent" : "white",
     },
   })
     .composite([{ input: img }])
@@ -34,11 +32,11 @@ for (const base of [
       continue;
     await logo(
       base + "/" + file,
-      file.includes("splash")
+      file.toLowerCase().includes("splash")
         ? 0.19
         : file.includes("foreground")
-          ? 0.55 // keep towers and bridge inside the adaptive icon safe circle
-          : 1,
+          ? 0.53 // Keep the entire shield inside the adaptive icon safe circle.
+          : 0.78,
     );
   }
 }
