@@ -6,7 +6,7 @@ import tempfile
 import unittest
 import zipfile
 
-from refresh import TYPES, ZONES, check_zones, series, refresh, target, window, grouped_archive
+from refresh import reported, timing, TYPES, ZONES, check_zones, series, refresh, target, window, grouped_archive
 
 
 def fixture(key, fmt):
@@ -39,6 +39,22 @@ class RefreshTest(unittest.TestCase):
     def publish(self, fetch, date=dt.date(2027, 1, 1)):
         refresh(date, fetch, self.out, self.status, self.areas)
         return json.loads(self.status.read_text())
+
+    def test_prague_local_time(self):
+        self.assertEqual(reported("2023-04-30T22:15:00Z"), ("202305", 0, 0))
+        self.assertEqual(reported("2023-01-01T22:15:00Z"), ("202301", 6, 23))
+        self.assertEqual(reported("2023-01-01"), ("202301", 6, -1))
+        self.assertEqual(reported("2023-10-29T02:15:00+02:00"), reported("2023-10-29T02:15:00+01:00"))
+
+    def test_clock_suppression_and_period(self):
+        cases = {i: (0, 0, i // 2, i % 7, i % 24) for i in range(24)}
+        result = timing(cases)
+        self.assertEqual(result["12"]["city"]["0"]["hours"], [1]*24)
+        self.assertEqual(result["6"]["city"]["0"]["hours"], [])
+        self.assertEqual(sum(result["6"]["city"]["0"]["days"]),12)
+        self.assertNotIn("city",result["3"])
+        cases[1] = (0,0,0,1,-1)
+        self.assertEqual(timing(cases)["12"]["city"]["0"]["hours"], [])
 
     def test_calendar(self):
         self.assertEqual(target(dt.date(2027, 2, 1)), "202612")

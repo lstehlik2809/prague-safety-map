@@ -5,7 +5,7 @@
   font-display: swap;
 }
 @font-face {
-  font-family: Sofia;
+  font-family: SofiaExt;
   src: url(./text-ext.woff2);
   font-weight: 1 1000;
   font-display: swap;
@@ -18,7 +18,7 @@
   font-display: swap;
 }
 @font-face {
-  font-family: Plate;
+  font-family: PlateExt;
   src: url(./display-ext.woff2);
   font-weight: 1 1000;
   font-display: swap;
@@ -84,6 +84,7 @@ p {
 body {
   font:
     15px/1.45 Sofia,
+    SofiaExt,
     Arial,
     sans-serif;
   background: var(--bg);
@@ -127,6 +128,7 @@ header {
 .brand {
   font:
     750 23px/1 Plate,
+    PlateExt,
     sans-serif;
   gap: 10px;
 }
@@ -360,6 +362,7 @@ main {
   color: var(--text);
   font:
     650 14px/20px Sofia,
+    SofiaExt,
     sans-serif;
   text-align: center;
 }
@@ -395,7 +398,7 @@ aside {
   box-shadow:
     inset 0 0 0 3px var(--plate),
     inset 0 0 0 5px white;
-  font-family: Plate, sans-serif;
+  font-family: Plate, PlateExt, sans-serif;
   text-transform: uppercase;
 }
 h1 {
@@ -431,6 +434,7 @@ aside section {
 h2 {
   font:
     700 20px/1.25 Plate,
+    PlateExt,
     sans-serif;
 }
 .badge {
@@ -442,11 +446,13 @@ h2 {
   margin-top: 6px;
   font:
     750 54px/1 Plate,
+    PlateExt,
     sans-serif;
 }
 .number span {
   font:
     500 16px/1.3 Sofia,
+    SofiaExt,
     sans-serif;
   color: var(--ink);
 }
@@ -552,9 +558,9 @@ small {
   gap: 3px;
 }
 .col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
   flex: 1;
   min-width: 0;
   font-size: 13px;
@@ -563,8 +569,7 @@ small {
 }
 .col div {
   height: 92px;
-  width: 78%;
-  max-width: 40px;
+  width: 100%;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -576,7 +581,9 @@ small {
 }
 .col i {
   display: block;
-  width: 100%;
+  width: 78%;
+  align-self: center;
+  max-width: 40px;
   flex: none;
 }
 .note {
@@ -1067,4 +1074,65 @@ dialog textarea {
   dialog:has(.install-guide) h2 {
     font-size: 19px;
   }
+}
+.time-options {
+  display: flex;
+  background: var(--soft);
+  border-radius: 9px;
+  padding: 3px;
+  margin: 12px 0;
+}
+.time-options button {
+  flex: 1;
+  padding: 6px 2px;
+  min-height: 38px;
+  color: var(--accent);
+  font-size: 14px;
+}
+.time-options button[aria-pressed="true"] {
+  color: var(--n3);
+  background: var(--c3);
+  font-weight: 700;
+}
+.time-context {
+  font-weight: 650;
+  margin: 12px 0 8px;
+}
+.time-explain {
+  padding-left: 12px;
+  border-left: 3px solid var(--bar);
+  line-height: 1.4;
+  font-size: 15px;
+}
+.time-note {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 12px;
+  line-height: 1.4;
+}
+.time-link {
+  text-align: left;
+  min-height: 42px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.trend .col b {
+  align-self: center;
+  white-space: nowrap;
+}
+.trend .bars + .bars {
+  margin-top: 10px;
+}
+.time-help {
+  font-size: 14px;
+  color: var(--muted);
+}
+.time-help summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+  padding: 8px 0;
+}
+.time-help p {
+  margin: 4px 0 8px;
 }

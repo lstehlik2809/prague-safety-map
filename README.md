@@ -22,6 +22,32 @@ Select the reporting period to view the separate 2023 detail archive (9,545 repo
 - `data/reports.json` keeps whole records at zone centres for clients up to version 1.1.
 - Boundaries from [IPR Praha](https://mp.iprpraha.cz/arcgis/rest/services/Hosted/MAP_CUR_MAP_MESTSKECASTI_P/FeatureServer/0), stops from [PID](https://data.pid.cz/stops/json/stops.json). Basemap © OpenStreetMap contributors. The map makes tile requests for the visible area. The app does not send GPS coordinates or retain a route. MCP queries send the supplied destination to the server.
 
+## How to read reporting times
+
+In the map, open **View reporting times in 2023** under the monthly chart. Choose **Weekdays** or **Hours** and a category, for example **Theft from vehicles**. The archive has six categories, so switching from the four broad groups starts with all six selected. The area and the 3, 6 or 12 month window length stay selected. Opening the archive stops area alerts. Select **Return to latest data** by the date selector to return.
+
+**The time is when police received a report or recorded a detection.** The public export does not establish when someone committed the offence. A theft overnight might first be reported in the morning. The charts cannot identify a safer parking hour or predict an individual's chance of theft. No hourly estimate feeds the area ranking, notifications or agent advice. See the [Ministry of the Interior methodology, p. 98](https://mv.gov.cz/mvcren/SCRIPT/ViewFile.aspx?docid=22316906#page=98) and [description of the public map](https://www.irozhlas.cz/zpravy-domov/line-mapa-kriminaliy-policie-cr-hamacek_2012011517_pj).
+
+- Each bar totals reports across the selected period. The bar labelled 08 includes 08:00 through 08:59, Prague time. The two rows of hours use one vertical scale. Weekdays run Monday to Sunday. The number of Mondays and Sundays can differ. These totals have no adjustment for traffic, footfall, vehicles parked, exposure hours or calendar frequency.
+- Local values use the same zone-area weights as monthly records. Labels round independently. A positive estimate under one appears as **<1**. The city option counts each eligible report once across Prague and changes only the time chart. The surrounding map and headline still describe the selected area.
+- An example using all Prague in 2023 gives 508 of 4,766 reports of theft from vehicles during the 08 hour. That is a reporting pattern. We do not know how many of those thefts happened during that hour.
+- Below 7 estimated reports we hide weekdays, below 24 we hide hours. This requires at least one per bar on average. We warn below five per bar on average. These are readability choices, not statistical guarantees. When a local series is sparse, the reader can explicitly choose Prague as a whole.
+- The grouped October 2025 to September 2026 CSV has months only. We never infer the missing times or silently blend years. The 2023 source has timestamps. Future full police imports with usable timestamps generate these profiles automatically. Date-only records permit weekdays. Incomplete or constant hour fields suppress the hourly display.
+
+### Implementation and verification
+
+Run `python scripts/refresh.py --old-csv PATH` using the pinned Prague 2023 CSV. Install the packages in the data workflow and `tzdata` on systems without an IANA time-zone database. Run `python -m unittest discover -s scripts`, `npm run build` and `npm test`. The client and the refresh script share this data contract.
+
+The optional `timing[period][scope][category]` field on area estimates contains separate arrays named `days` and `hours`. Period is 3, 6 or 12 months ending at the last reporting month. Scope is an H3 cell or `city`. Category is a zero-based index into `types`, with -1 for all selected classes. Only the aggregate distributions are published. IDs, individual timestamps and weekday-by-hour intersections stay out of the web bundle. Convert offset-aware stamps to Europe/Prague before grouping. Local timestamps without offsets are interpreted as Prague wall time. Both occurrences of the repeated autumn hour share a bar.
+
+### Česky – co z grafu vyčtete
+
+Pod měsíčním grafem zvolte **Zobrazit časy oznámení v roce 2023**. Potom vyberte kategorii a přepněte na **Dny v týdnu** nebo **Hodiny**. Přechod do archivu vypne upozornění a zobrazí všechny archivní kategorie. Výběr místa a délka období zůstanou zachované.
+
+Graf říká, kdy se policie o případech dozvěděla. Například v Praze připadlo v roce 2023 na dobu od 8:00 do 8:59 celkem 508 ze 4 766 oznámení o krádežích z vozidel. Majitel mohl ráno objevit škodu z noci. Nelze tedy říct, ve kterou hodinu je bezpečnější parkovat. Časové grafy nespouštějí upozornění.
+
+Sloupce sčítají hlášení za zvolené období v pražském čase. Místní počty jsou odhady podle plochy policejních zón. Zaokrouhlení jednotlivých sloupců může změnit jejich součet. Volba **Zobrazit celou Prahu** změní pouze graf. Pro dny v týdnu je potřeba alespoň 7 záznamů, pro hodiny 24. I pak mohou být rozdíly náhodné. U období, pro která máme jen měsíční součty, jemnější členění nedopočítáváme.
+
 ## Mobile
 
 The web app is installable from the browser menu. Web location alerts require a visible page. Native Android and iOS use the Capacitor background geolocation plugin and local notifications. Start Area alerts while the app is visible. Allow precise location and notifications. On iOS allow background location when prompted. On Android a foreground service displays an ongoing notification. A 30 m movement threshold, an accuracy guard at 200 m and a 10 minute per-area cooldown reduce repeated alerts. System suspension, revocation, power restrictions and force quitting can stop updates. Turn alerts off via Area alerts or change map selection. Alerts cannot detect a live threat. Call 112 or 158 in an emergency.

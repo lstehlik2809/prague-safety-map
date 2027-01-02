@@ -193,6 +193,15 @@ test("English map, language, category, theme, zoom, search and location states",
   );
   click("plus");
   click("minus");
+  if (grouped(data)) {
+    assert.equal($(".time-options"), null);
+    click("timearchive");
+    assert.match($(".time-explain").textContent, /police received reports/);
+    assert.equal(d.querySelectorAll(".trend .col").length, 24);
+    assert.match($(".time-context").textContent, /2023/);
+    assert.equal(d.querySelectorAll(".trend .bars").length, 2);
+    click("latest");
+  }
   click("install");
   assert.ok($("dialog").open);
   assert.equal($(".install-guide h3").textContent, "Android");
@@ -248,6 +257,42 @@ test("English map, language, category, theme, zoom, search and location states",
   assert.match($(".coverage").textContent, /Archiv 2023/);
   click("cat:0");
   assert.match($(".summary h2").textContent, /vozidel/);
+  click("view:hours");
+  const chartNumbers = () =>
+    Array.from(d.querySelectorAll(".trend .col b"), (b) => b.textContent);
+  assert.equal(chartNumbers().length, 24);
+  assert.match($(".time-explain").textContent, /až ráno/);
+  assert.match($(".time-help").textContent, /nespouštějí upozornění/);
+  click("scope");
+  assert.match($(".time-context").textContent, /Celá Praha/);
+  assert.equal(chartNumbers()[8], "508");
+  assert.equal(
+    chartNumbers().reduce((s, n) => s + Number(n), 0),
+    4766,
+  );
+  click("view:days");
+  assert.deepEqual(chartNumbers(), [
+    "743",
+    "710",
+    "669",
+    "726",
+    "697",
+    "577",
+    "644",
+  ]);
+  click("period");
+  click("months:3");
+  assert.ok(chartNumbers().reduce((s, n) => s + Number(n), 0) < 4766);
+  click("period");
+  click("months:12");
+  click("cat:2");
+  click("view:hours");
+  assert.equal(chartNumbers().length, 0);
+  assert.match($(".time-note").textContent, /málo oznámení/);
+  click("view:days");
+  assert.equal(chartNumbers().length, 7);
+  click("view:months");
+  assert.equal(chartNumbers().length, 12);
   click("alerts");
   assert.ok(!$('[data-action="start"]'));
   click("latest");

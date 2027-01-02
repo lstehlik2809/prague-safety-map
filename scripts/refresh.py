@@ -12,6 +12,7 @@ from collections import defaultdict
 from pathlib import Path
 import tempfile
 import zipfile
+from zoneinfo import ZoneInfo
 
 import h3
 import requests
@@ -150,6 +151,51 @@ def police_rows(raw, key, fmt):
             yield p, x, y, p["types"]
 
 
+PRAGUE = ZoneInfo("Europe/Prague")
+
+
+def reported(value):
+    """Police notification time in Prague. A date alone gives no hour."""
+    stamp = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if stamp.tzinfo:
+        stamp = stamp.astimezone(PRAGUE)
+    return stamp.strftime("%Y%m"), stamp.weekday(), stamp.hour if len(value) > 10 else -1
+
+
+def timing(cases):
+    """Release separate, thresholded histograms. Never export individual timestamps."""
+    result = {}
+    hours_known = all(v[4] >= 0 for v in cases.values()) and len({v[4] for v in cases.values()}) > 1
+    for period in (3, 6, 12):
+        profiles = defaultdict(lambda: defaultdict(lambda: [[0.] * 7, [0.] * 24]))
+        for t, zone, month, day, hour in cases.values():
+            if month < 12 - period:
+                continue
+            shares = ZONES[zone][2]
+            total = sum(shares.values())
+            for cell, share in [("city", total), *shares.items()]:
+                for category in (-1, t):
+                    days, hours = profiles[cell][category]
+                    days[day] += share / total
+                    if hours_known:
+                        hours[hour] += share / total
+        # One record per bin on average is a display floor, not a significance test.
+        output = {}
+        for cell, categories in profiles.items():
+            kept = {}
+            for category, (days, hours) in categories.items():
+                if sum(days) < 7 - 1e-8:
+                    continue
+                kept[str(category)] = {
+                    "days": [round(n, 2) for n in days],
+                    "hours": [round(n, 2) for n in hours] if sum(hours) >= 24 - 1e-8 else [],
+                }
+            if kept:
+                output[cell] = kept
+        result[str(period)] = output
+    return result
+
+
 def select(rows, months):
     cases, points = {}, {}
     for row, x, y, codes in rows:
@@ -162,13 +208,13 @@ def select(rows, months):
         if zone is None:
             continue
         points[float(x), float(y)] = zone
-        month = row["date"][:7].replace("-", "")
+        month, day, hour = reported(row["date"])
         if month not in months:
             continue
         identifier = str(row["id"])
         if not identifier.isdigit():
             raise ValueError("Missing police ID")
-        value = (min(selected), zone, months.index(month))
+        value = (min(selected), zone, months.index(month), day, hour)
         cases[identifier] = min(value, cases.get(identifier, value))
     check_zones(points)
     return cases
@@ -176,9 +222,11 @@ def select(rows, months):
 
 def detailed(cases, months, source="police"):
     zones = defaultdict(lambda: [[0] * 12 for _ in TYPES])
-    for t, zone, m in cases.values():
+    for t, zone, m, _, _ in cases.values():
         zones[zone][t][m] += 1
-    return series(zones, months, TYPES, source)
+    whole, estimates = series(zones, months, TYPES, source)
+    estimates["timing"] = timing(cases)
+    return whole, estimates
 
 
 def download(key, fmt):
@@ -197,7 +245,8 @@ def official(end, fetch=download, seen=None):
             batch = seen[key]
             if not batch or cases.keys() & batch.keys():
                 raise RuntimeError("Missing or overlapping month " + key)
-            cases.update((i, (t, zone, months.index(key))) for i, (t, zone, _) in batch.items())
+            cases.update((i, (t, z, months.index(key), day, hour))
+                             for i, (t, z, _, day, hour) in batch.items())
             continue
         errors = []
         for fmt in ("zip", "geojson"):
@@ -209,7 +258,8 @@ def official(end, fetch=download, seen=None):
                     raise ValueError("Insufficient monthly coverage")
                 if cases.keys() & batch.keys():
                     raise ValueError("Duplicate case across months")
-                cases.update((i, (t, zone, months.index(key))) for i, (t, zone, _) in batch.items())
+                cases.update((i, (t, z, months.index(key), day, hour))
+                             for i, (t, z, _, day, hour) in batch.items())
                 seen[key] = batch
                 print(key, fmt, len(batch), flush=True)
                 break

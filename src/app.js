@@ -1,3 +1,4 @@
+import { timeChart } from "./time.js";
 import { instructions } from "./connect.js";
 import { base, native, track, untrack, notify, once } from "./mobile.js";
 import L from "leaflet";
@@ -309,6 +310,7 @@ function select(coords, title, center, gps = false) {
     zoomed = false;
     document.body.classList.remove("expanded");
   }
+  if (active !== id) cityTime = false;
   active = id;
   point = coords;
   name = title || nearest(...point);
@@ -439,6 +441,8 @@ function legend() {
     btn("plus", icon(Plus, 21), tr("Zoom in", "Přiblížit")) +
     btn("minus", icon(Minus, 21), tr("Zoom out", "Oddálit"));
 }
+let timeView = "months",
+  cityTime = false;
 function panel() {
   const { total, level, counts, monthly, rank } = summary.values[active],
     few = total < 5;
@@ -449,13 +453,6 @@ function panel() {
         `Víc než v ${rank} % pražských oblastí`,
       );
   const indices = counts.map((_, i) => i).sort((a, b) => counts[b] - counts[a]);
-  const top = Math.max(5, ...monthly);
-  const series = monthly
-    .map(
-      (n, i) =>
-        `<div class="col"><div><b>${fmt(n)}</b><i style="height:calc((100% - 20px) * ${n / top})"></i></div><span>${date(data.months[i + 12 - period], "short", false).replace(".", "")}</span></div>`,
-    )
-    .join("");
   $("aside").innerHTML = `
  <div class="sheet">${btn("expand", icon(zoomed ? ChevronDown : ChevronUp), tr("Toggle details", "Přepnout podrobnosti"))}</div>
  <div class="kicker">${icon(MapPin, 16)}${accuracy != null ? tr("Your location", "Vaše poloha") + " ±" + Math.round(accuracy) + " m" : tr("Selected area", "Vybraná oblast")}</div>
@@ -472,7 +469,7 @@ function panel() {
  ${indices.map((i) => btn("cat:" + i, icon(icons()[i], 19) + "<span>" + labels()[i] + '</span><div><i style="width:' + (100 * counts[i]) / Math.max(5, ...counts) + '%"></i></div><b>' + counts[i] + "</b>", labels()[i] + " · " + counts[i], "item " + (filter === i ? "chosen" : ""))).join("")}
  ${grouped(data) ? textButton("archive", CalendarDays, tr("Cars, bikes and robberies in 2023", "Auta, kola a loupeže v roce 2023"), "link more") : ""}
  </section>
- <section class="trend"><div class="row"><h2>${tr("Records by month", "Záznamy po měsících")}</h2></div><div class="bars">${series}</div></section>
+ <section class="trend" aria-live="polite">${timeChart({ data, cell: active, category: filter, period, view: timeView, city: cityTime, monthly, areaTotal: total, tr, fmt, date, range: range(), label: filter < 0 ? all() : labels()[filter], tracking })}</section>
  <p class="note">${stale() && !archiveMode ? tr("Historical data. ", "Historická data. ") : ""}${tr("Counts are estimates from anonymised police zones. Busy places have more records because more people pass through, so this is not your personal risk.", "Počty jsou odhad z anonymizovaných policejních zón. Rušná místa mají víc záznamů i proto, že jimi projde víc lidí. Neříkají tedy, jaké riziko hrozí vám.")}</p>
  <footer>${textButton("about", Info, tr("Czech Police · Methodology", "Policie ČR · Metodika"))}${btn("agent", "MCP", "MCP")}</footer>`;
 }
@@ -726,6 +723,10 @@ function about() {
  <p>${tr("Police publish each record at the centre of a zone, not at its address. Prague has about 1,800 zones. We spread each zone's records over the hexagons it covers by area. The result is an estimate for a neighbourhood, not for a street, and rounded numbers may not add up.", "Policie neuvádí adresu, ale střed zóny, do které případ spadá. Praha má asi 1 800 zón. Záznamy každé zóny rozpočítáváme podle plochy mezi šestiúhelníky, které pokrývá. Výsledek je odhad pro okolí, ne pro konkrétní ulici, a zaokrouhlená čísla nemusí přesně sedět do součtu.")}</p>
  <p>${tr("We rank", "Pořadí počítáme mezi")} ${summary.areas} ${tr("equally large areas that lie in Prague. The shade changes at the median, the top 20% and the top 5%. Areas with fewer than five records are not ranked.", "stejně velkými oblastmi na území Prahy. Odstín se mění na mediánu a u 20 % a 5 % oblastí s nejvíce záznamy. Oblasti s méně než pěti záznamy do pořadí neřadíme.")}</p>
  <p>${tr("Darker does not mean more dangerous. Busy places have more records because more people and vehicles are there. We do not have visitor numbers, so personal risk cannot be calculated.", "Tmavší neznamená nebezpečnější. Na rušných místech je víc záznamů i proto, že je tam víc lidí a aut. Počty návštěvníků nemáme, takže osobní riziko spočítat nejde.")}</p>
+ <h3>${tr("Reading the time charts", "Jak číst časové grafy")}</h3>
+ <p>${tr("We group notifications by Prague local time. Each hourly bar adds up all reports in that hour across the selected months. For example, 08 covers 08:00 to 08:59. Weekdays are totals, so a period with more Mondays can have more Monday reports.", "Oznámení sčítáme podle pražského času. Sloupec 08 zahrnuje všechna oznámení od 8:00 do 8:59 za celé vybrané období. U dnů v týdnu jde o součty. Pokud je v období více pondělků, může být i více pondělních hlášení.")}</p>
+ <p>${tr("Police may hear about an incident hours or days later. These charts do not affect alerts. We require 7 records for weekdays and 24 for hours, one per bar on average. This display rule cannot establish a reliable pattern. Local estimates are rounded separately and can differ from the total. &lt;1 means a positive estimate below one.", "Policie se může o činu dozvědět až po hodinách či dnech. Tyto grafy neovlivňují upozornění. Pro dny v týdnu vyžadujeme 7 záznamů a pro hodiny 24, tedy v průměru jeden na sloupec. Ani tento limit nezaručuje spolehlivý vzorec. Místní odhady zaokrouhlujeme zvlášť, takže součet sloupců se může lišit od celku. Značka &lt;1 znamená nenulový odhad menší než jedna.")}</p>
+ <p><a href="https://mv.gov.cz/mvcren/SCRIPT/ViewFile.aspx?docid=22316906#page=98" target="_blank" rel="noopener">${tr("Ministry of the Interior · Reporting time (PDF, p. 98)", "Ministerstvo vnitra · Čas oznámení (PDF, str. 98)")}</a></p>
  <p>${tr("Daily checks for monthly updates retain the last complete year of data if the source is offline. GPS coordinates are processed locally. OpenStreetMap receives map tile requests for the area you view.", "Každodenní kontrola měsíčních dat při výpadku zdroje zachová posledních 12 úplných měsíců. GPS zpracovává zařízení. OpenStreetMap dostává požadavky na dlaždice zobrazené oblasti.")}</p>
  <p><a target="_blank" rel="noopener" href="https://github.com/lstehlik2809/prague-safety-map/actions/workflows/data.yml">${tr("Update history", "Historie aktualizací")}</a></p>
  ${!archiveMode ? textButton("archive", CalendarDays, tr("Detailed archive · 2023", "Podrobný archiv · 2023"), "wide") : ""}
@@ -822,16 +823,38 @@ document.addEventListener("click", (e) => {
             .join(""),
       );
       break;
+    case "view":
+    case "scope":
+      if (a === "view") {
+        timeView = k;
+        if (k === "months") cityTime = false;
+      } else cityTime = !cityTime;
+      panel();
+      if (a === "scope") $(".trend").scrollIntoView?.({ block: "start" });
+      document
+        .querySelector('.trend [data-action="' + button.dataset.action + '"]')
+        ?.focus({ preventScroll: true });
+      break;
+    case "timearchive":
     case "archive":
     case "latest":
       stop();
-      archiveMode = a === "archive";
+      archiveMode = a !== "latest";
+      timeView = a === "timearchive" ? "hours" : "months";
+      cityTime = false;
       data = archiveMode ? archive : latest;
       filter = -1;
       alertFilter = 0;
-      period = 12;
+      if (a !== "timearchive") period = 12;
       render();
-      $("aside").scrollTop = 0;
+      const aside = $("aside");
+      aside.scrollTop = 0;
+      if (a === "timearchive") {
+        aside.scrollTop =
+          $(".trend").getBoundingClientRect().top -
+          aside.getBoundingClientRect().top;
+        $('.trend [aria-pressed="true"]')?.focus({ preventScroll: true });
+      }
       break;
     case "months":
       stop();
@@ -849,6 +872,7 @@ document.addEventListener("click", (e) => {
       break;
     case "cat":
       stop();
+      cityTime = false;
       filter = filter === i ? -1 : i;
       render();
       break;
@@ -889,6 +913,8 @@ function accept(d) {
   if (archiveMode) return;
   if (grouped(d) !== grouped(data)) {
     stop();
+    timeView = "months";
+    cityTime = false;
     filter = -1;
     alertFilter = 0;
     toast(
