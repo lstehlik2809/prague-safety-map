@@ -1,13 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <title>Prague Safety Map</title>
-  <rect width="128" height="128" rx="29" fill="#1f3a68"/>
-  <!-- The spires of Týn above the Old Town -->
-  <circle cx="64" cy="41" r="17" fill="#ffbe54"/>
-  <g fill="#fff9eb">
-    <path d="M19 75V63l9-7 6 5V48h-4l4-16 3 8 6-26 6 26 3-8 4 16h-4v14l12-12 12 12V48h-4l4-16 3 8 6-26 6 26 3-8 4 16h-4v13l6-5 9 7v12z"/>
-    <!-- Charles Bridge -->
-    <path d="M14 79h100v16h-4a13 13 0 0 0-26 0h-6a14 14 0 0 0-28 0h-6a13 13 0 0 0-26 0h-4z"/>
+  <path fill="#1f3a68" stroke="#fff" stroke-width="3" stroke-linejoin="round" d="M64 2Q90 12 119 18V58Q119 101 64 126Q9 101 9 58V18Q38 12 64 2Z"/>
+  <!-- Old Town Bridge Tower, Charles Bridge and the dome of St Nicholas -->
+  <g fill="#fff">
+    <path d="M23 45l4-16 4 9 7-15h10l7 15 4-9 4 16Z"/>
+    <path fill-rule="evenodd" d="M27 78V49H59V60H105V78H100a9.5 9.5 0 0 0-19 0H76a9.5 9.5 0 0 0-19 0H51V73Q51 66 43 62Q35 66 35 73V78ZM32 59h4v-6h-4ZM41 59h4v-6h-4ZM50 59h4v-6h-4Z"/>
+    <path d="M68 56v-4h2q0-10 10-13v-6l3-4 3 4v6q10 3 10 13h2v4Z"/>
   </g>
-  <path fill="#1f3a68" d="M40 65V54l3-4 3 4v11zm42 0V54l3-4 3 4v11z"/>
-  <path fill="none" stroke="#6bdbdd" stroke-width="6" stroke-linecap="round" d="M31 104q8-4 16 0t17 0 17 0 16 0"/>
+  <path fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" d="M38 89C57 79 71 101 90 88"/>
 </svg>
