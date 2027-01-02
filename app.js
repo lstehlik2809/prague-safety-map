@@ -51,12 +51,12 @@
  <p>${O("GPS stays on this device. Map tiles are requested from OpenStreetMap for the visible area.","GPS z\u016Fst\xE1v\xE1 v za\u0159\xEDzen\xED. Mapov\xE9 dla\u017Edice pro viditelnou oblast dod\xE1v\xE1 OpenStreetMap.")}</p>
  ${X0(G0?"stop":"start",r5,G0?O("Stop tracking","Ukon\u010Dit sledov\xE1n\xED"):O("Enable location & alerts","Povolit polohu a upozorn\u011Bn\xED"),"primary wide")}`)}function ln(){let a=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1,e=O("Install on your phone","Instalace do telefonu"),n=`<section class="install-guide" aria-labelledby="android-title">
     <h3 id="android-title">Android</h3>
-    <p>${O("Version 1.3 \xB7 Test release outside Google Play","Verze 1.3 \xB7 Testovac\xED verze mimo Google Play")}</p>
-    <a class="primary apk" href="https://github.com/lstehlik2809/prague-safety-map/releases/download/v1.3.0-preview.1/Prague-Safety-Map-1.3-preview.apk" rel="noreferrer">${y0(At,18)}${O("Download APK","St\xE1hnout APK")} \xB7 3 MB</a>
+    <p>${O("Version 1.4 \xB7 Test release outside Google Play","Verze 1.4 \xB7 Testovac\xED verze mimo Google Play")}</p>
+    <a class="primary apk" href="https://github.com/lstehlik2809/prague-safety-map/releases/download/v1.4.0-preview.1/Prague-Safety-Map-1.4-preview.apk" rel="noreferrer">${y0(At,18)}${O("Download APK","St\xE1hnout APK")} \xB7 3 MB</a>
     <ol>
       <li>${O("Open the downloaded APK on your phone.","V telefonu otev\u0159ete sta\u017Een\xFD soubor APK.")}</li>
       <li>${O("If prompted, allow installs from this browser. Tap <b>Install</b>. You can turn that permission off afterwards.","Pokud se telefon zept\xE1, povolte instalaci z tohoto prohl\xED\u017Ee\u010De. Klepn\u011Bte na <b>Instalovat</b>. Opr\xE1vn\u011Bn\xED pak m\u016F\u017Eete zase vypnout.")}</li>
-      <li>${O("For background alerts, open <b>Area alerts</b> and allow precise location and notifications.","Pro sledov\xE1n\xED na pozad\xED otev\u0159ete v aplikaci <b>Upozorn\u011Bn\xED</b> a povolte p\u0159esnou polohu a ozn\xE1men\xED.")}</li>
+      <li>${O("For background alerts, open <b>Area alerts</b>, choose <b>All categories</b> or one category, then allow precise location and notifications.","Pro sledov\xE1n\xED na pozad\xED otev\u0159ete <b>Upozorn\u011Bn\xED</b>, vyberte <b>V\u0161echny kategorie</b> nebo jednu kategorii a povolte p\u0159esnou polohu a ozn\xE1men\xED.")}</li>
     </ol>
   </section>`,r=`<section class="install-guide" aria-labelledby="iphone-title">
     <h3 id="iphone-title">iPhone</h3>
