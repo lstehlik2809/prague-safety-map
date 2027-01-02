@@ -52,8 +52,8 @@
  <p>${O("GPS stays on this device. Map tiles are requested from OpenStreetMap for the visible area.","GPS z\u016Fst\xE1v\xE1 v za\u0159\xEDzen\xED. Mapov\xE9 dla\u017Edice pro viditelnou oblast dod\xE1v\xE1 OpenStreetMap.")}</p>
  ${X0(G0?"stop":"start",r5,G0?O("Stop tracking","Ukon\u010Dit sledov\xE1n\xED"):O("Enable location & alerts","Povolit polohu a upozorn\u011Bn\xED"),"primary wide")}`)}function fn(){let a=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1,e=O("Install on your phone","Instalace do telefonu"),n=`<section class="install-guide" aria-labelledby="android-title">
     <h3 id="android-title">Android</h3>
-    <p>${O("Version 1.4 \xB7 Test release outside Google Play","Verze 1.4 \xB7 Testovac\xED verze mimo Google Play")}</p>
-    <a class="primary apk" href="https://github.com/lstehlik2809/prague-safety-map/releases/download/v1.4.0-preview.1/Prague-Safety-Map-1.4-preview.apk" rel="noreferrer">${y0(Ot,18)}${O("Download APK","St\xE1hnout APK")} \xB7 3 MB</a>
+    <p>${O("Version 1.5 \xB7 Test release outside Google Play","Verze 1.5 \xB7 Testovac\xED verze mimo Google Play")}</p>
+    <a class="primary apk" href="https://github.com/lstehlik2809/prague-safety-map/releases/download/v1.5.0-preview.1/Prague-Safety-Map-1.5-preview.apk" rel="noreferrer">${y0(Ot,18)}${O("Download APK","St\xE1hnout APK")} \xB7 3 MB</a>
     <ol>
       <li>${O("Open the downloaded APK on your phone.","V telefonu otev\u0159ete sta\u017Een\xFD soubor APK.")}</li>
       <li>${O("If prompted, allow installs from this browser. Tap <b>Install</b>. You can turn that permission off afterwards.","Pokud se telefon zept\xE1, povolte instalaci z tohoto prohl\xED\u017Ee\u010De. Klepn\u011Bte na <b>Instalovat</b>. Opr\xE1vn\u011Bn\xED pak m\u016F\u017Eete zase vypnout.")}</li>
