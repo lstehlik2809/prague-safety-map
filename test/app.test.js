@@ -215,7 +215,7 @@ test("English map, language, category, theme, zoom, search and location states",
   assert.match($("dialog").textContent, /Add to Home Screen/);
   assert.equal(
     $("dialog .apk").href,
-    "https://github.com/lstehlik2809/prague-safety-map/releases/download/v1.3.0-preview.1/Prague-Safety-Map-1.3-preview.apk",
+    "https://github.com/lstehlik2809/prague-safety-map/releases/download/v1.4.0-preview.1/Prague-Safety-Map-1.4-preview.apk",
   );
   click("close");
   click("agent");

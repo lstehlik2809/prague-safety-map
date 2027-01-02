@@ -673,15 +673,15 @@ function installGuide() {
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const title = tr("Install on your phone", "Instalace do telefonu");
   const apk =
-    "https://github.com/lstehlik2809/prague-safety-map/releases/download/v1.3.0-preview.1/Prague-Safety-Map-1.3-preview.apk";
+    "https://github.com/lstehlik2809/prague-safety-map/releases/download/v1.4.0-preview.1/Prague-Safety-Map-1.4-preview.apk";
   const android = `<section class="install-guide" aria-labelledby="android-title">
     <h3 id="android-title">Android</h3>
-    <p>${tr("Version 1.3 · Test release outside Google Play", "Verze 1.3 · Testovací verze mimo Google Play")}</p>
+    <p>${tr("Version 1.4 · Test release outside Google Play", "Verze 1.4 · Testovací verze mimo Google Play")}</p>
     <a class="primary apk" href="${apk}" rel="noreferrer">${icon(Download, 18)}${tr("Download APK", "Stáhnout APK")} · 3 MB</a>
     <ol>
       <li>${tr("Open the downloaded APK on your phone.", "V telefonu otevřete stažený soubor APK.")}</li>
       <li>${tr("If prompted, allow installs from this browser. Tap <b>Install</b>. You can turn that permission off afterwards.", "Pokud se telefon zeptá, povolte instalaci z tohoto prohlížeče. Klepněte na <b>Instalovat</b>. Oprávnění pak můžete zase vypnout.")}</li>
-      <li>${tr("For background alerts, open <b>Area alerts</b> and allow precise location and notifications.", "Pro sledování na pozadí otevřete v aplikaci <b>Upozornění</b> a povolte přesnou polohu a oznámení.")}</li>
+      <li>${tr("For background alerts, open <b>Area alerts</b>, choose <b>All categories</b> or one category, then allow precise location and notifications.", "Pro sledování na pozadí otevřete <b>Upozornění</b>, vyberte <b>Všechny kategorie</b> nebo jednu kategorii a povolte přesnou polohu a oznámení.")}</li>
     </ol>
   </section>`;
   const iphone = `<section class="install-guide" aria-labelledby="iphone-title">
